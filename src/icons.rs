@@ -28,7 +28,7 @@ pub enum Icon {
     Moon = 1,
     /// Settings.
     Gear = 2,
-    /// Back, or previous.
+    /// Previous, or "this goes back a step" inside a control.
     ChevronLeft = 3,
     /// Forward, or next, or "this row opens something".
     ChevronRight = 4,
@@ -46,6 +46,8 @@ pub enum Icon {
     Wifi = 10,
     /// A book, a library, a document.
     Book = 11,
+    /// Back to the screen before: a shaft and a head in wide strokes.
+    Back = 12,
 }
 
 impl Icon {
@@ -53,7 +55,7 @@ impl Icon {
     ///
     /// `from_kind` looks a kind up here, so a variant missing from this array
     /// is undrawable: `icon_size` answers 0 and `draw_icon` returns early.
-    pub const ALL: [Icon; 12] = [
+    pub const ALL: [Icon; 13] = [
         Icon::Sun,
         Icon::Moon,
         Icon::Gear,
@@ -66,6 +68,7 @@ impl Icon {
         Icon::Battery,
         Icon::Wifi,
         Icon::Book,
+        Icon::Back,
     ];
 
     /// The number that crosses to a backend.
@@ -128,6 +131,7 @@ pub fn draw_icon(origin: Point, icon: IconRef) {
         Icon::Battery => battery(bounds, solid),
         Icon::Wifi => wifi(bounds),
         Icon::Book => book(bounds, solid),
+        Icon::Back => xpui::BackArrow::draw(bounds),
     }
 }
 

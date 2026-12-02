@@ -42,7 +42,7 @@ its first variant at a 32-pixel edge, so it goes wherever `xpui` takes an icon.
 | `Icon::Sun` | Brightness, a frontlight, daytime. | 0 | a filled disc |
 | `Icon::Moon` | Night, sleep, a dark theme. | 1 | the same: always filled |
 | `Icon::Gear` | Settings. | 2 | a filled disc |
-| `Icon::ChevronLeft` | Back, or previous. | 3 | the same |
+| `Icon::ChevronLeft` | Previous, or "this goes back a step" inside a control. | 3 | the same |
 | `Icon::ChevronRight` | Forward, or next, or "this row opens something". | 4 | the same |
 | `Icon::ChevronUp` | Up, or previous. | 5 | the same |
 | `Icon::ChevronDown` | Down, or next, or "this opens below". | 6 | the same |
@@ -51,6 +51,7 @@ its first variant at a 32-pixel edge, so it goes wherever `xpui` takes an icon.
 | `Icon::Battery` | Charge; every variant past the first fills the body. | 9 | a filled body |
 | `Icon::Wifi` | Wireless, in the usual three arcs. | 10 | the same |
 | `Icon::Book` | A book, a library, a document. | 11 | a filled cover |
+| `Icon::Back` | Back to the screen before: a shaft and a head in wide strokes. | 12 | the same |
 
 Any `IconRef::variant` other than 0 asks for the solid one. The moon is always
 filled: an outlined crescent is an arc with the bite erasing half of it, which
@@ -94,7 +95,7 @@ assert_eq!(solid.kind, Icon::Battery.kind());
 Every icon, in the order of their kinds.
 
 ```text
-pub const ALL: [Icon; 12] = [
+pub const ALL: [Icon; 13] = [
     Icon::Sun,
     Icon::Moon,
     Icon::Gear,
@@ -107,6 +108,7 @@ pub const ALL: [Icon; 12] = [
     Icon::Battery,
     Icon::Wifi,
     Icon::Book,
+    Icon::Back,
 ]
 ```
 

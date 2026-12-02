@@ -78,3 +78,31 @@ fn a_solid_book_keeps_its_spine() {
     assert!(spine.x() > cover.x() && spine.x() < cover.x() + cover.width() - 1);
     assert!(spine.y() > cover.y() && spine.y() + spine.height() < cover.y() + cover.height());
 }
+
+/// The back icon is the framework's arrow, wide strokes and all, so a
+/// pushed screen's bar and a screen drawing the icon show the same glyph.
+#[test]
+fn the_back_icon_is_the_wide_arrow() {
+    use super::{Icon, draw_icon};
+    use xpui::Point;
+    use xpui::host::IconRef;
+    use xpui::testing::{self, DrawOp};
+
+    testing::install();
+    testing::reset();
+    draw_icon(
+        Point::new(0, 0),
+        IconRef {
+            size: 28,
+            ..Icon::Back.into()
+        },
+    );
+    let widths: Vec<_> = testing::ops_log()
+        .into_iter()
+        .filter_map(|op| match op {
+            DrawOp::ThickLine { width, .. } => Some(width),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(widths, [3, 3, 3]);
+}
