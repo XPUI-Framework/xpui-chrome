@@ -1,14 +1,20 @@
 //! The title band and a group heading, each with the rule that separates it
 //! from what follows.
 
-use xpui::{Font, Rect, Renderer};
+use xpui::host::Surface;
+use xpui::{Font, Rect};
 
 use super::text::{centred_y, draw_truncated};
 use crate::metrics::Metrics;
 
 /// The title band, with a rule under it.
-pub fn draw_header(metrics: &Metrics, title: Option<&str>, subtitle: Option<&str>) {
-    let width = Renderer::screen_size().width;
+pub fn draw_header<C: Surface + ?Sized>(
+    canvas: &C,
+    metrics: &Metrics,
+    title: Option<&str>,
+    subtitle: Option<&str>,
+) {
+    let width = canvas.screen_size().width;
     let band = Rect::new(0, metrics.top_padding, width, metrics.header_height);
     let font = Font::ui().bold();
     let inset = metrics.content_side_padding;
@@ -25,6 +31,7 @@ pub fn draw_header(metrics: &Metrics, title: Option<&str>, subtitle: Option<&str
         let allowance = ((band.width() - inset * 2) / 2).max(0);
         let subtitle_width = small.text_width(subtitle).min(allowance);
         draw_truncated(
+            canvas,
             band.x() + band.width() - inset - subtitle_width,
             centred_y(band, small),
             subtitle,
@@ -35,17 +42,30 @@ pub fn draw_header(metrics: &Metrics, title: Option<&str>, subtitle: Option<&str
     }
 
     if let Some(title) = title {
-        draw_truncated(band.x() + inset, centred_y(band, font), title, font, room);
+        draw_truncated(
+            canvas,
+            band.x() + inset,
+            centred_y(band, font),
+            title,
+            font,
+            room,
+        );
     }
 
     // The rule is what separates the header from content on a panel with no
     // colour to separate them with.
     let rule = band.y() + band.height();
-    Renderer::draw_line(xpui::Point::new(0, rule), xpui::Point::new(width - 1, rule));
+    canvas.draw_line(xpui::Point::new(0, rule), xpui::Point::new(width - 1, rule));
 }
 
 /// A group heading: the label, and a rule across the rest of the line.
-pub fn draw_sub_header(metrics: &Metrics, rect: Rect, label: &str, right: Option<&str>) {
+pub fn draw_sub_header<C: Surface + ?Sized>(
+    canvas: &C,
+    metrics: &Metrics,
+    rect: Rect,
+    label: &str,
+    right: Option<&str>,
+) {
     let font = Font::ui_small().bold();
     let mut room = rect.width();
 
@@ -57,6 +77,7 @@ pub fn draw_sub_header(metrics: &Metrics, rect: Rect, label: &str, right: Option
         let allowance = (rect.width() / 2).max(0);
         let width = plain.text_width(right).min(allowance);
         draw_truncated(
+            canvas,
             rect.x() + rect.width() - width,
             rect.y(),
             right,
@@ -66,7 +87,7 @@ pub fn draw_sub_header(metrics: &Metrics, rect: Rect, label: &str, right: Option
         room -= width + metrics.spacing_small;
     }
 
-    draw_truncated(rect.x(), rect.y(), label, font, room);
+    draw_truncated(canvas, rect.x(), rect.y(), label, font, room);
 
     // A hairline along the baseline of the heading, starting after the label,
     // which is what makes a heading read as a divider rather than a row.
@@ -77,6 +98,6 @@ pub fn draw_sub_header(metrics: &Metrics, rect: Rect, label: &str, right: Option
     let end = rect.x() + room - 1;
     if end > start {
         let y = rect.y() + rect.height() - 1;
-        Renderer::draw_line(xpui::Point::new(start, y), xpui::Point::new(end, y));
+        canvas.draw_line(xpui::Point::new(start, y), xpui::Point::new(end, y));
     }
 }

@@ -13,10 +13,10 @@ land is on [layout](layout.md); the header, the controls and the hint bar are on
 | `draw_option_popup` and `option_popup_row_rect` | a centred dialog, and where its rows are |
 | `draw_scroll_indicator` | a thumb, and nothing at all when everything fits |
 
-**They paint through the installed host**, like a widget does, not through a
-`&self` parameter, so nothing here needs to know which backend called it. Every
-example on this page installs `xpui`'s recording fake, a 480x800 panel, and
-reads back what was drawn.
+**Each paints on the canvas it is handed**, its first argument, so nothing
+here needs to know which backend called it. Every example on this page
+installs `xpui`'s recording fake, a 480x800 panel, paints on it, and reads
+back what was drawn.
 
 [Plain chrome](plain-chrome.md) wires all of these into a backend in one macro.
 [The host contract](https://github.com/XPUI-Framework/xpui-framework/blob/main/docs/host.md)
@@ -35,19 +35,14 @@ is the trait they answer.
 The themed list, drawing only the rows that fit entirely inside `rect`.
 
 ```text
-pub fn draw_list<'a>(
-    metrics: &Metrics,
-    rect: Rect,
-    rows: usize,
-    selected: i32,
-    row: &dyn Fn(usize, RowField) -> Option<&'a str>,
-)
+pub fn draw_list<'a, C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, rect: Rect, rows: usize, selected: i32, row: &dyn Fn(usize, RowField) -> Option<&'a str>)
 ```
 
 ![Three rows, Frontlight reading On, Sleep after reading 5 min and Free heap reading 182 KB, with Sleep after marked by a bar down its leading edge and an outline](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_list.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | Row height, the gap between rows, the marker's width, and `spacing_small` either side of the text. |
 | `rect` | The list's area. Rows are laid from its top, as wide as it is. |
 | `rows` | How many rows there are. |
@@ -94,7 +89,7 @@ let row = |index: usize, field: RowField| {
 
 # testing::install();
 # testing::reset();
-draw_list(&Metrics::DEFAULT, Rect::new(16, 60, 448, 400), ROWS.len(), 0, &row);
+draw_list(&testing::TestHost, &Metrics::DEFAULT, Rect::new(16, 60, 448, 400), ROWS.len(), 0, &row);
 
 let text = testing::drawn_text();
 let words: Vec<&str> = text.iter().map(|(_, _, word, _, _)| word.as_str()).collect();
@@ -122,7 +117,7 @@ let row = |index: usize, field: RowField| match field {
 # testing::install();
 # testing::reset();
 // Two 40-pixel rows 4 apart take 84 pixels; a third would end at 128.
-draw_list(&Metrics::DEFAULT, Rect::new(0, 0, 400, 100), titles.len(), -1, &row);
+draw_list(&testing::TestHost, &Metrics::DEFAULT, Rect::new(0, 0, 400, 100), titles.len(), -1, &row);
 
 let text = testing::drawn_text();
 let words: Vec<&str> = text.iter().map(|(_, _, word, _, _)| word.as_str()).collect();
@@ -136,19 +131,14 @@ assert_eq!(words, ["One", "Two"]);
 A centred dialog: a cleared frame, a border, a title, and its options.
 
 ```text
-pub fn draw_option_popup<'a>(
-    metrics: &Metrics,
-    title: &str,
-    options: &dyn Fn(usize) -> Option<&'a str>,
-    count: usize,
-    selected: i32,
-)
+pub fn draw_option_popup<'a, C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, title: &str, options: &dyn Fn(usize) -> Option<&'a str>, count: usize, selected: i32)
 ```
 
 ![A settings list with a header and hint bar, and over it a centred dialog titled Sleep after offering 1 min, 5 min, marked, 15 min and Never](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_option_popup.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | `dialog_border`, `dialog_padding`, `dialog_width_percent`, and `list_row_height` for each option. |
 | `title` | Drawn bold above the options. An empty title takes no room. |
 | `options` | Called with each index below the visible count; `None` leaves that row blank. |
@@ -180,7 +170,7 @@ const FACES: [&str; 3] = ["Serif", "Sans", "Mono"];
 
 # testing::install();
 # testing::reset();
-draw_option_popup(&Metrics::DEFAULT, "Typeface", &|index| FACES.get(index).copied(), FACES.len(), 1);
+draw_option_popup(&testing::TestHost, &Metrics::DEFAULT, "Typeface", &|index| FACES.get(index).copied(), FACES.len(), 1);
 
 // First the cleared frame, then the two rings of its border.
 let rects = testing::drawn_rects();
@@ -201,7 +191,7 @@ use xpui_chrome::{Metrics, draw_option_popup};
 
 # testing::install();
 # testing::reset();
-draw_option_popup(&Metrics::DEFAULT, "Typeface", &|_| None, 0, 0);
+draw_option_popup(&testing::TestHost, &Metrics::DEFAULT, "Typeface", &|_| None, 0, 0);
 assert!(testing::ops_log().is_empty());
 ```
 
@@ -212,19 +202,14 @@ assert!(testing::ops_log().is_empty());
 A thumb down the right edge, proportional to how much is showing.
 
 ```text
-pub fn draw_scroll_indicator(
-    metrics: &Metrics,
-    rect: Rect,
-    content: i32,
-    visible: i32,
-    offset: i32,
-)
+pub fn draw_scroll_indicator<C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, rect: Rect, content: i32, visible: i32, offset: i32)
 ```
 
 ![Four book titles with the first marked, and a dithered track down the right edge with a solid thumb a little way down it](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_scroll_indicator.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | `scrollbar_width`, `scrollbar_inset` from the right edge of `rect`, and a thumb at least a quarter of `min_touch_size` long. |
 | `rect` | The scrolling region. The track runs down its whole height. |
 | `content` | How tall everything is. |
@@ -253,14 +238,14 @@ let window = Rect::new(0, 60, 480, 700);
 # testing::install();
 
 testing::reset();
-draw_scroll_indicator(&Metrics::DEFAULT, window, 1400, 700, 0);
+draw_scroll_indicator(&testing::TestHost, &Metrics::DEFAULT, window, 1400, 700, 0);
 assert_eq!(
     testing::drawn_rects(),
     [(474, 60, 4, 700, RectKind::Dither), (474, 60, 4, 350, RectKind::Filled)]
 );
 
 testing::reset();
-draw_scroll_indicator(&Metrics::DEFAULT, window, 1400, 700, 700);
+draw_scroll_indicator(&testing::TestHost, &Metrics::DEFAULT, window, 1400, 700, 700);
 assert_eq!(testing::drawn_rects()[1], (474, 410, 4, 350, RectKind::Filled));
 ```
 
@@ -273,7 +258,7 @@ use xpui_chrome::{Metrics, draw_scroll_indicator};
 
 # testing::install();
 # testing::reset();
-draw_scroll_indicator(&Metrics::DEFAULT, Rect::new(0, 60, 480, 700), 300, 700, 0);
+draw_scroll_indicator(&testing::TestHost, &Metrics::DEFAULT, Rect::new(0, 60, 480, 700), 300, 700, 0);
 assert!(testing::ops_log().is_empty());
 ```
 

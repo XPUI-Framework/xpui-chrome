@@ -41,7 +41,7 @@ pub struct Metrics {
     /// Width of the bar marking the selected row.
     ///
     /// Selection cannot be drawn by inverting the row:
-    /// [`Canvas::draw_text`](xpui::host::Canvas::draw_text) always paints ink,
+    /// [`Surface::draw_text`](xpui::host::Surface::draw_text) always paints ink,
     /// so ink-on-ink would erase the label.
     pub selection_marker_width: i32,
 
@@ -151,12 +151,14 @@ impl Metrics {
     /// sensible default, not a rule.
     pub const fn for_panel(width: i32, height: i32) -> Metrics {
         let _ = width;
-        if height <= 160 {
-            Metrics::SMALL
+        // Picked by reference and copied once: a copy per branch is a
+        // `memcpy` call per branch, in every image.
+        *if height <= 160 {
+            &Metrics::SMALL
         } else if height <= 320 {
-            Metrics::COMPACT
+            &Metrics::COMPACT
         } else {
-            Metrics::DEFAULT
+            &Metrics::DEFAULT
         }
     }
 

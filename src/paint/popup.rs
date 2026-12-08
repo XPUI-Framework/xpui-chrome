@@ -1,6 +1,6 @@
 //! The centred option dialog, and where each of its rows lands.
 
-use xpui::host::RowField;
+use xpui::host::{RowField, Surface};
 use xpui::{Font, Rect, Renderer};
 
 use super::list::draw_row;
@@ -77,7 +77,8 @@ pub fn popup_layout(metrics: &Metrics, title: &str, count: usize) -> PopupLayout
 }
 
 /// A centred dialog: a cleared frame, a border, a title, and its options.
-pub fn draw_option_popup<'a>(
+pub fn draw_option_popup<'a, C: Surface + ?Sized>(
+    canvas: &C,
     metrics: &Metrics,
     title: &str,
     options: &dyn Fn(usize) -> Option<&'a str>,
@@ -93,9 +94,9 @@ pub fn draw_option_popup<'a>(
 
     // Cleared first: a dialog sits over content, and its own background is the
     // only thing making it legible.
-    Renderer::fill_rect(layout.frame, false);
+    canvas.fill_rect(layout.frame, false);
     for ring in 0..metrics.dialog_border {
-        Renderer::stroke_rect(Rect::new(
+        canvas.stroke_rect(Rect::new(
             layout.frame.x() + ring,
             layout.frame.y() + ring,
             layout.frame.width() - ring * 2,
@@ -107,6 +108,7 @@ pub fn draw_option_popup<'a>(
         let font = Font::ui().bold();
         let inner = metrics.dialog_border + metrics.dialog_padding;
         draw_truncated(
+            canvas,
             layout.frame.x() + inner,
             layout.frame.y() + inner,
             title,
@@ -129,6 +131,7 @@ pub fn draw_option_popup<'a>(
             layout.first_row.height(),
         );
         draw_row(
+            canvas,
             metrics,
             bounds,
             index as i32 == selected,

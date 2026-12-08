@@ -26,11 +26,25 @@
 //!     keys: |_backend| &KEYS,
 //!     request_update: |backend| backend.flush(),
 //! }
+//! # impl xpui::host::Surface for MyBackend {
+//! #     fn screen_size(&self) -> xpui::Size { xpui::Size { width: 480, height: 800 } }
+//! #     fn clear(&self) {}
+//! #     fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+//! #     fn fill_rect(&self, _: xpui::Rect, _: bool) {}
+//! #     fn stroke_rect(&self, _: xpui::Rect) {}
+//! #     fn draw_line(&self, _: xpui::Point, _: xpui::Point) {}
+//! #     fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+//! #     fn scrim(&self, _: xpui::Rect) {}
+//! #     fn set_clip(&self, _: Option<xpui::Rect>) {}
+//! #     fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+//! #     fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+//! #     fn icon_size(&self, _: xpui::host::IconRef) -> i32 { 0 }
+//! # }
 //! ```
 //!
 //! # Why a macro rather than a blanket impl
 //!
-//! `impl<T: Canvas + TextMetrics> Chrome for T` is what this obviously wants to
+//! `impl<T: Surface + TextMetrics> Chrome for T` is what this obviously wants to
 //! be, and it is illegal: both the trait and the type parameter are foreign to
 //! this crate, so the orphan rule rejects it (`E0210`). The macro writes the
 //! same impl into the backend's own crate, where it is allowed.
@@ -43,9 +57,11 @@
 //!
 //! # How it reaches the canvas
 //!
-//! Through `xpui`'s installed host, like a widget does — not through a `&self`
-//! parameter. So these functions paint through whichever backend is installed,
-//! which is the one that called them. Nothing here needs to know what that is.
+//! Through the canvas it is handed: every function that draws takes the
+//! [`Surface`](xpui::host::Surface) to paint on as its first argument, and the
+//! macro passes the backend itself, which is that canvas. `xpui`'s own
+//! drawing façade is the framework's, so a crate outside it paints only on a
+//! canvas it holds.
 
 #![cfg_attr(target_os = "none", no_std)]
 #![deny(missing_docs)]
@@ -72,6 +88,9 @@ pub use xpui::host::{KeyRow, RowKey};
 /// Writes a complete [`Chrome`](xpui::host::Chrome) implementation for a
 /// backend that supplies only primitives.
 ///
+/// It paints on the backend itself, so the backend implements
+/// [`Surface`](xpui::host::Surface).
+///
 /// `request_update` has no sensible default — only the backend knows how to
 /// get pixels onto a panel — so it is one of the four things you pass in.
 /// Each is a closure over the backend, so one carrying its own can answer
@@ -93,6 +112,20 @@ pub use xpui::host::{KeyRow, RowKey};
 ///     keys: |_backend| &KEYS,
 ///     request_update: |backend| backend.mark_dirty(),
 /// }
+/// # impl xpui::host::Surface for MyBackend {
+/// #     fn screen_size(&self) -> xpui::Size { xpui::Size { width: 480, height: 800 } }
+/// #     fn clear(&self) {}
+/// #     fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+/// #     fn fill_rect(&self, _: xpui::Rect, _: bool) {}
+/// #     fn stroke_rect(&self, _: xpui::Rect) {}
+/// #     fn draw_line(&self, _: xpui::Point, _: xpui::Point) {}
+/// #     fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+/// #     fn scrim(&self, _: xpui::Rect) {}
+/// #     fn set_clip(&self, _: Option<xpui::Rect>) {}
+/// #     fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+/// #     fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+/// #     fn icon_size(&self, _: xpui::host::IconRef) -> i32 { 0 }
+/// # }
 /// ```
 #[macro_export]
 macro_rules! plain_chrome {
@@ -144,7 +177,7 @@ macro_rules! __plain_chrome {
             }
 
             fn draw_header(&self, title: Option<&str>, subtitle: Option<&str>) {
-                $crate::draw_header({ let $binding = self; $metrics }, title, subtitle)
+                $crate::draw_header(self, { let $binding = self; $metrics }, title, subtitle)
             }
 
             fn draw_sub_header(
@@ -153,7 +186,7 @@ macro_rules! __plain_chrome {
                 label: &str,
                 right: Option<&str>,
             ) {
-                $crate::draw_sub_header({ let $binding = self; $metrics }, rect, label, right)
+                $crate::draw_sub_header(self, { let $binding = self; $metrics }, rect, label, right)
             }
 
             fn draw_button_hints(
@@ -164,6 +197,7 @@ macro_rules! __plain_chrome {
                 next: &$crate::__private::Hint,
             ) {
                 $crate::draw_button_hints(
+                    self,
                     { let $binding = self; $metrics },
                     { let $lb = self; $labels },
                     { let $kb = self; $keys },
@@ -172,7 +206,7 @@ macro_rules! __plain_chrome {
             }
 
             fn draw_progress_bar(&self, rect: $crate::__private::Rect, current: u32, total: u32) {
-                $crate::draw_progress_bar({ let $binding = self; $metrics }, rect, current, total)
+                $crate::draw_progress_bar(self, { let $binding = self; $metrics }, rect, current, total)
             }
 
             fn draw_slider(
@@ -182,7 +216,7 @@ macro_rules! __plain_chrome {
                 max: i32,
                 state: $crate::__private::ControlState,
             ) {
-                $crate::draw_slider({ let $binding = self; $metrics }, rect, value, max, state)
+                $crate::draw_slider(self, { let $binding = self; $metrics }, rect, value, max, state)
             }
 
             fn draw_scroll_indicator(
@@ -192,7 +226,7 @@ macro_rules! __plain_chrome {
                 visible: i32,
                 offset: i32,
             ) {
-                $crate::draw_scroll_indicator({ let $binding = self; $metrics }, rect, content, visible, offset)
+                $crate::draw_scroll_indicator(self, { let $binding = self; $metrics }, rect, content, visible, offset)
             }
 
             fn draw_list<'a>(
@@ -202,7 +236,7 @@ macro_rules! __plain_chrome {
                 selected: i32,
                 row: &dyn Fn(usize, $crate::__private::RowField) -> Option<&'a str>,
             ) {
-                $crate::draw_list({ let $binding = self; $metrics }, rect, rows, selected, row)
+                $crate::draw_list(self, { let $binding = self; $metrics }, rect, rows, selected, row)
             }
 
             fn draw_option_popup<'a>(
@@ -212,7 +246,7 @@ macro_rules! __plain_chrome {
                 count: usize,
                 selected: i32,
             ) {
-                $crate::draw_option_popup({ let $binding = self; $metrics }, title, options, count, selected)
+                $crate::draw_option_popup(self, { let $binding = self; $metrics }, title, options, count, selected)
             }
 
             fn option_popup_row_rect<'a>(

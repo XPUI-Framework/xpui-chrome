@@ -1,8 +1,8 @@
 //! The components that show a value: hints, a progress bar, a slider and a
 //! scroll indicator.
 
-use xpui::host::{ControlState, Hint, HintWord};
-use xpui::{Font, Rect, Renderer};
+use xpui::host::{ControlState, Hint, HintWord, Surface};
+use xpui::{Font, Rect};
 
 use super::scale::{mul_div, scale};
 use super::text::{centred_y, draw_truncated};
@@ -16,7 +16,9 @@ use crate::metrics::Metrics;
 /// Three things, because three parties own them: the band's size is the
 /// caller's [`Metrics`], the words are its [`Labels`], and which word sits
 /// over which key is the device's [`KeyRow`].
-pub fn draw_button_hints(
+#[expect(clippy::too_many_arguments, reason = "the hints of `Chrome`'s call")]
+pub fn draw_button_hints<C: Surface + ?Sized>(
+    canvas: &C,
     metrics: &Metrics,
     labels: &Labels,
     keys: &KeyRow,
@@ -33,7 +35,7 @@ pub fn draw_button_hints(
         return;
     }
 
-    let size = Renderer::screen_size();
+    let size = canvas.screen_size();
     let band = Rect::new(
         0,
         size.height - metrics.button_hints_height,
@@ -43,7 +45,7 @@ pub fn draw_button_hints(
     let font = Font::ui_small();
 
     // A rule above, matching the one under the header.
-    Renderer::draw_line(
+    canvas.draw_line(
         xpui::Point::new(0, band.y()),
         xpui::Point::new(size.width - 1, band.y()),
     );
@@ -87,6 +89,7 @@ pub fn draw_button_hints(
         );
         let text_width = font.text_width(label).min(area.width());
         draw_truncated(
+            canvas,
             area.x() + (area.width() - text_width) / 2,
             y,
             label,
@@ -97,8 +100,14 @@ pub fn draw_button_hints(
 }
 
 /// A determinate bar: an outline, filled up to `current`.
-pub fn draw_progress_bar(_metrics: &Metrics, rect: Rect, current: u32, total: u32) {
-    Renderer::stroke_rect(rect);
+pub fn draw_progress_bar<C: Surface + ?Sized>(
+    canvas: &C,
+    _metrics: &Metrics,
+    rect: Rect,
+    current: u32,
+    total: u32,
+) {
+    canvas.stroke_rect(rect);
     if total == 0 || rect.width() <= 2 {
         return;
     }
@@ -107,7 +116,7 @@ pub fn draw_progress_bar(_metrics: &Metrics, rect: Rect, current: u32, total: u3
     // At most `inner`, since `current <= total`.
     let filled = mul_div(inner as u32, current.min(total), total) as i32;
     if filled > 0 {
-        Renderer::fill_rect(
+        canvas.fill_rect(
             Rect::new(rect.x() + 1, rect.y() + 1, filled, rect.height() - 2),
             true,
         );
@@ -146,7 +155,14 @@ fn slider_knob(metrics: &Metrics, rect: Rect, value: i32, max: i32) -> Rect {
 /// control adds one outline around the whole control. On a device with no
 /// Left/Right pair that outline is the only sign that Previous and Next now
 /// move the value.
-pub fn draw_slider(metrics: &Metrics, rect: Rect, value: i32, max: i32, state: ControlState) {
+pub fn draw_slider<C: Surface + ?Sized>(
+    canvas: &C,
+    metrics: &Metrics,
+    rect: Rect,
+    value: i32,
+    max: i32,
+    state: ControlState,
+) {
     if max <= 0 || rect.width() <= 0 || rect.height() <= 0 {
         // No range means no position to show. `Slider` guards this too, but
         // these functions are public and a backend may call them directly.
@@ -162,12 +178,12 @@ pub fn draw_slider(metrics: &Metrics, rect: Rect, value: i32, max: i32, state: C
 
     // Dithered rather than solid: on one bit, a solid track is
     // indistinguishable from the filled part of it.
-    Renderer::fill_rect_dither(track, true);
+    canvas.fill_rect_dither(track, true);
 
     let knob = slider_knob(metrics, rect, value, max);
     let filled = (knob.x() + knob.width() / 2 - track.x()).clamp(0, track.width());
     if filled > 0 {
-        Renderer::fill_rect(
+        canvas.fill_rect(
             Rect::new(track.x(), track.y(), filled, track.height()),
             true,
         );
@@ -176,16 +192,16 @@ pub fn draw_slider(metrics: &Metrics, rect: Rect, value: i32, max: i32, state: C
     // **The knob carries the focus mark**, not the track. Filled before it is
     // outlined either way, so the track does not show through.
     if state == ControlState::Idle {
-        Renderer::fill_rect(knob, false);
+        canvas.fill_rect(knob, false);
     } else {
-        Renderer::fill_rect_dither(knob, true);
+        canvas.fill_rect_dither(knob, true);
     }
-    Renderer::stroke_rect(knob);
+    canvas.stroke_rect(knob);
 
     // An open control adds one outline. The knob's shade already says the keys
     // are here; this says they are *moving the value*.
     if state == ControlState::Editing {
-        Renderer::stroke_rect(rect);
+        canvas.stroke_rect(rect);
     }
 }
 
@@ -193,7 +209,8 @@ pub fn draw_slider(metrics: &Metrics, rect: Rect, value: i32, max: i32, state: C
 ///
 /// Draws nothing when everything already fits — a full-height bar tells the
 /// reader there is more to see when there is not.
-pub fn draw_scroll_indicator(
+pub fn draw_scroll_indicator<C: Surface + ?Sized>(
+    canvas: &C,
     metrics: &Metrics,
     rect: Rect,
     content: i32,
@@ -206,7 +223,7 @@ pub fn draw_scroll_indicator(
 
     let x = rect.x() + rect.width() - metrics.scrollbar_width - metrics.scrollbar_inset;
     let track = Rect::new(x, rect.y(), metrics.scrollbar_width, rect.height());
-    Renderer::fill_rect_dither(track, true);
+    canvas.fill_rect_dither(track, true);
 
     // A minimum so a very long page still shows something grabbable, and a
     // maximum so a short track does not get a thumb longer than itself. The
@@ -219,7 +236,7 @@ pub fn draw_scroll_indicator(
     let scrollable = (content - visible).max(1);
     let along = scale(travel, offset, scrollable);
 
-    Renderer::fill_rect(
+    canvas.fill_rect(
         Rect::new(track.x(), track.y() + along, track.width(), thumb_height),
         true,
     );

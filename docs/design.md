@@ -21,7 +21,7 @@ with a change of shade still in it.
 
 ## A macro rather than a blanket impl
 
-`impl<T: Canvas + TextMetrics> Chrome for T` is what `plain_chrome!` obviously
+`impl<T: Surface + TextMetrics> Chrome for T` is what `plain_chrome!` obviously
 wants to be, and it is illegal: both the trait and the type parameter are
 foreign to this crate, so the orphan rule rejects it (`E0210`). The macro
 writes the same impl into the backend's own crate, where it is allowed. Which
@@ -30,7 +30,7 @@ only some, is in [plain chrome](reference/plain-chrome.md#what-it-writes).
 
 ## Selection is a marker, not an inversion
 
-`Canvas::draw_text` always paints ink, so filling a row black and drawing the
+`Surface::draw_text` always paints ink, so filling a row black and drawing the
 label over it erases the label. The selected row gets a bar down its leading
 edge and an outline instead; `Metrics::selection_marker_width` is its width.
 
@@ -48,7 +48,8 @@ fails it.
 ## It depends on `xpui` and nothing else
 
 Not on a backend, not on a board. What a component paints with are the
-drawing primitives a backend hands it — `Renderer` and `Font` — and
+drawing primitives of the canvas a backend hands it, measured with
+`Font` — and
 everything it needs to know about a panel arrives as a `Metrics`. A
 dependency on a backend would make every other backend depend on one of its
 peers; a dependency on a board would put a device name below the seam `xpui`

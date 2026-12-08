@@ -78,7 +78,12 @@ fn options(index: usize) -> Option<&'static str> {
 fn a_header_with_a_subtitle() {
     for (name, metrics) in PRESETS {
         start();
-        xpui_chrome::draw_header(&metrics, Some("Settings"), Some("Wi-Fi"));
+        xpui_chrome::draw_header(
+            &testing::TestHost,
+            &metrics,
+            Some("Settings"),
+            Some("Wi-Fi"),
+        );
         testing::assert_snapshot(&format!("header_{name}"));
 
         // A title long enough to be **truncated**, under `DEFAULT`, by the
@@ -88,6 +93,7 @@ fn a_header_with_a_subtitle() {
         // fits reads none of it, and passes with the subtraction removed.
         start();
         xpui_chrome::draw_header(
+            &testing::TestHost,
             &metrics,
             Some("Network, internet and connected device settings"),
             Some("Wi-Fi, Bluetooth and aeroplane mode"),
@@ -100,7 +106,13 @@ fn a_header_with_a_subtitle() {
 fn a_sub_header_with_a_right_hand_word() {
     for (name, metrics) in PRESETS {
         start();
-        xpui_chrome::draw_sub_header(&metrics, Rect::new(0, 40, 480, 24), "System", Some("3"));
+        xpui_chrome::draw_sub_header(
+            &testing::TestHost,
+            &metrics,
+            Rect::new(0, 40, 480, 24),
+            "System",
+            Some("3"),
+        );
         testing::assert_snapshot(&format!("sub_header_{name}"));
     }
 }
@@ -109,7 +121,14 @@ fn a_sub_header_with_a_right_hand_word() {
 fn a_list_with_a_row_selected() {
     for (name, metrics) in PRESETS {
         start();
-        xpui_chrome::draw_list(&metrics, Rect::new(0, 60, 480, 400), 3, 1, &cells);
+        xpui_chrome::draw_list(
+            &testing::TestHost,
+            &metrics,
+            Rect::new(0, 60, 480, 400),
+            3,
+            1,
+            &cells,
+        );
         testing::assert_snapshot(&format!("list_{name}"));
     }
 }
@@ -132,7 +151,14 @@ fn a_list_where_no_row_has_a_subtitle() {
     }
     for (name, metrics) in PRESETS {
         start();
-        xpui_chrome::draw_list(&metrics, Rect::new(0, 60, 480, 400), 3, 1, &plain);
+        xpui_chrome::draw_list(
+            &testing::TestHost,
+            &metrics,
+            Rect::new(0, 60, 480, 400),
+            3,
+            1,
+            &plain,
+        );
         testing::assert_snapshot(&format!("list_plain_{name}"));
     }
 }
@@ -141,7 +167,7 @@ fn a_list_where_no_row_has_a_subtitle() {
 fn an_option_popup() {
     for (name, metrics) in PRESETS {
         start();
-        xpui_chrome::draw_option_popup(&metrics, "Sleep after", &options, 3, 2);
+        xpui_chrome::draw_option_popup(&testing::TestHost, &metrics, "Sleep after", &options, 3, 2);
         testing::assert_snapshot(&format!("popup_{name}"));
     }
 }
@@ -162,7 +188,14 @@ fn a_slider_in_each_of_its_states() {
             (ControlState::Editing, "editing"),
         ] {
             start();
-            xpui_chrome::draw_slider(&metrics, Rect::new(16, 100, 448, 40), 60, 100, state);
+            xpui_chrome::draw_slider(
+                &testing::TestHost,
+                &metrics,
+                Rect::new(16, 100, 448, 40),
+                60,
+                100,
+                state,
+            );
             testing::assert_snapshot(&format!("slider_{label}_{name}"));
         }
     }
@@ -181,12 +214,13 @@ fn a_progress_bar() {
     for (name, metrics) in PRESETS {
         start();
         let full_width = Rect::new(16, 100, 448, metrics.progress_bar_height);
-        xpui_chrome::draw_progress_bar(&metrics, full_width, 60, 100);
-        xpui_chrome::draw_progress_bar(&metrics, full_width, 0, 100);
-        xpui_chrome::draw_progress_bar(&metrics, full_width, 100, 100);
+        xpui_chrome::draw_progress_bar(&testing::TestHost, &metrics, full_width, 60, 100);
+        xpui_chrome::draw_progress_bar(&testing::TestHost, &metrics, full_width, 0, 100);
+        xpui_chrome::draw_progress_bar(&testing::TestHost, &metrics, full_width, 100, 100);
         // Nothing to be a fraction of, and a bar with no room for a fill.
-        xpui_chrome::draw_progress_bar(&metrics, full_width, 5, 0);
+        xpui_chrome::draw_progress_bar(&testing::TestHost, &metrics, full_width, 5, 0);
         xpui_chrome::draw_progress_bar(
+            &testing::TestHost,
             &metrics,
             Rect::new(16, 200, 2, metrics.progress_bar_height),
             60,
@@ -204,13 +238,20 @@ fn a_scroll_indicator_with_and_without_something_to_show() {
         start();
         let rect = Rect::new(470, 60, 8, 400);
         // A page three times the panel: an ordinary thumb.
-        xpui_chrome::draw_scroll_indicator(&metrics, rect, 1200, 400, 200);
+        xpui_chrome::draw_scroll_indicator(&testing::TestHost, &metrics, rect, 1200, 400, 200);
         // Content that fits. Draws nothing at all, which is the behaviour.
-        xpui_chrome::draw_scroll_indicator(&metrics, rect, 300, 400, 0);
+        xpui_chrome::draw_scroll_indicator(&testing::TestHost, &metrics, rect, 300, 400, 0);
         // A hundred thousand pixels of it. The proportional thumb would be one
         // pixel, so the floor has to bind — without it an e-ink panel shows a
         // thumb nobody can see, and no other case here reaches that branch.
-        xpui_chrome::draw_scroll_indicator(&metrics, rect, 100_000, 400, 50_000);
+        xpui_chrome::draw_scroll_indicator(
+            &testing::TestHost,
+            &metrics,
+            rect,
+            100_000,
+            400,
+            50_000,
+        );
         testing::assert_snapshot(&format!("scroll_{name}"));
     }
 }
@@ -223,6 +264,7 @@ fn button_hints_over_a_three_key_row() {
     for (name, metrics) in PRESETS {
         start();
         xpui_chrome::draw_button_hints(
+            &testing::TestHost,
             &metrics,
             &LABELS,
             &BADGE,
@@ -235,6 +277,7 @@ fn button_hints_over_a_three_key_row() {
 
         start();
         xpui_chrome::draw_button_hints(
+            &testing::TestHost,
             &metrics,
             &LABELS,
             &KEYS,

@@ -16,11 +16,12 @@ on [painting lists](painting-lists.md).
 | `draw_sub_header` | a group heading with a trailing rule |
 | `draw_button_hints` | one slot per key along the bottom, each word over the key it names |
 
-**They paint through the installed host**, like a widget does, not through a
-`&self` parameter. So each paints through whichever backend is installed, which
-is the one that called it, and nothing here needs to know what that is. Every
-example on this page installs `xpui`'s recording fake, a 480x800 panel, and
-reads back what was drawn.
+**Each paints on the canvas it is handed**, its first argument: the backend
+that called it, which is that canvas, and nothing here needs to know what it
+is. `xpui`'s drawing façade is the framework's own, so this crate draws only
+on a canvas it holds; it still measures text and reads the panel's size
+through the installed host. Every example on this page installs `xpui`'s
+recording fake, a 480x800 panel, paints on it, and reads back what was drawn.
 
 [Plain chrome](plain-chrome.md) wires all of these into a backend in one macro.
 [The host contract](https://github.com/XPUI-Framework/xpui-framework/blob/main/docs/host.md)
@@ -41,13 +42,14 @@ is the trait they answer.
 The title band, with a rule under it.
 
 ```text
-pub fn draw_header(metrics: &Metrics, title: Option<&str>, subtitle: Option<&str>)
+pub fn draw_header<C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, title: Option<&str>, subtitle: Option<&str>)
 ```
 
 ![A header band reading Settings on the left in bold and 12:04 on the right in a smaller face, over a rule the width of the panel](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_header.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | The band sits `top_padding` from the top and is `header_height` tall; the text is inset by `content_side_padding`. |
 | `title` | Drawn bold, left-aligned and centred in the band. `None` draws no title. |
 | `subtitle` | Drawn in the small face, right-aligned. `None` draws none. |
@@ -69,7 +71,7 @@ use xpui_chrome::{Metrics, draw_header};
 
 # testing::install();
 # testing::reset();
-draw_header(&Metrics::DEFAULT, Some("Settings"), None);
+draw_header(&testing::TestHost, &Metrics::DEFAULT, Some("Settings"), None);
 
 let text = testing::drawn_text();
 assert_eq!(text.len(), 1);
@@ -90,7 +92,7 @@ use xpui_chrome::{Metrics, draw_header};
 # testing::install();
 # testing::reset();
 let long = "Synchronising with the library on the other side of the house";
-draw_header(&Metrics::DEFAULT, Some("Settings"), Some(long));
+draw_header(&testing::TestHost, &Metrics::DEFAULT, Some("Settings"), Some(long));
 
 let text = testing::drawn_text();
 let words: Vec<&str> = text.iter().map(|(_, _, word, _, _)| word.as_str()).collect();
@@ -105,13 +107,14 @@ assert!(words.contains(&"…"), "and the subtitle is cut");
 A group heading: the label, and a rule across the rest of the line.
 
 ```text
-pub fn draw_sub_header(metrics: &Metrics, rect: Rect, label: &str, right: Option<&str>)
+pub fn draw_sub_header<C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, rect: Rect, label: &str, right: Option<&str>)
 ```
 
 ![A group heading reading Display in bold, a rule across the line after it, and 3 settings at the right end](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_sub_header.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | `spacing_small` is the gap between the label, the rule and the right-hand text. |
 | `rect` | Where the heading goes. The text is drawn from its top; the rule runs along its last row of pixels. |
 | `label` | Drawn in the small face, bold. |
@@ -132,7 +135,7 @@ use xpui_chrome::{Metrics, draw_sub_header};
 
 # testing::install();
 # testing::reset();
-draw_sub_header(&Metrics::DEFAULT, Rect::new(16, 60, 448, 17), "Display", Some("3 items"));
+draw_sub_header(&testing::TestHost, &Metrics::DEFAULT, Rect::new(16, 60, 448, 17), "Display", Some("3 items"));
 
 let text = testing::drawn_text();
 let placed: Vec<(i32, &str)> = text.iter().map(|(x, _, word, _, _)| (*x, word.as_str())).collect();
@@ -151,13 +154,14 @@ assert!(testing::ops_log().contains(&DrawOp::Line {
 Track, fill and knob — and, when the keys are on it, the knob says so.
 
 ```text
-pub fn draw_slider(metrics: &Metrics, rect: Rect, value: i32, max: i32, state: ControlState)
+pub fn draw_slider<C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, rect: Rect, value: i32, max: i32, state: ControlState)
 ```
 
 ![Three sliders at the same value: idle with a paper knob, focused with a dithered knob, and open with a dithered knob and an outline around the whole control](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_slider.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | `slider_side_inset`, `slider_track_height`, `slider_knob_width` and `slider_knob_height`. |
 | `rect` | The whole control. The track runs across its middle, inset at each end. |
 | `value` | Where the knob sits, clamped to `0..=max`. |
@@ -198,7 +202,7 @@ let rect = Rect::new(16, 100, 448, 40);
 # testing::install();
 
 testing::reset();
-draw_slider(&Metrics::DEFAULT, rect, 25, 100, ControlState::Idle);
+draw_slider(&testing::TestHost, &Metrics::DEFAULT, rect, 25, 100, ControlState::Idle);
 assert_eq!(
     testing::drawn_rects(),
     [
@@ -210,7 +214,7 @@ assert_eq!(
 );
 
 testing::reset();
-draw_slider(&Metrics::DEFAULT, rect, 25, 100, ControlState::Editing);
+draw_slider(&testing::TestHost, &Metrics::DEFAULT, rect, 25, 100, ControlState::Editing);
 let rects = testing::drawn_rects();
 assert_eq!(rects[2], (128, 109, 14, 22, RectKind::Dither));
 assert_eq!(rects.last(), Some(&(16, 100, 448, 40, RectKind::Stroked)));
@@ -226,7 +230,7 @@ use xpui_chrome::{Metrics, draw_slider};
 
 # testing::install();
 # testing::reset();
-draw_slider(&Metrics::DEFAULT, Rect::new(16, 100, 448, 40), 5, 0, ControlState::Focused);
+draw_slider(&testing::TestHost, &Metrics::DEFAULT, Rect::new(16, 100, 448, 40), 5, 0, ControlState::Focused);
 assert!(testing::ops_log().is_empty());
 ```
 
@@ -237,13 +241,14 @@ assert!(testing::ops_log().is_empty());
 A determinate bar: an outline, filled up to `current`.
 
 ```text
-pub fn draw_progress_bar(_metrics: &Metrics, rect: Rect, current: u32, total: u32)
+pub fn draw_progress_bar<C: Surface + ?Sized>(canvas: &C, _metrics: &Metrics, rect: Rect, current: u32, total: u32)
 ```
 
 ![Four progress bars: empty, about a third filled, full, and a taller one about a third filled](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_progress_bar.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `_metrics` | Not read: the bar is as tall as `rect`. `ThemeMetric::ProgressBarHeight` is how `xpui` asks how tall to make it. |
 | `rect` | The bar, outline included. |
 | `current` | How far along, clamped to `total`. |
@@ -262,7 +267,7 @@ use xpui_chrome::{Metrics, draw_progress_bar};
 
 # testing::install();
 # testing::reset();
-draw_progress_bar(&Metrics::DEFAULT, Rect::new(16, 100, 202, 6), 85, 340);
+draw_progress_bar(&testing::TestHost, &Metrics::DEFAULT, Rect::new(16, 100, 202, 6), 85, 340);
 assert_eq!(
     testing::drawn_rects(),
     [(16, 100, 202, 6, RectKind::Stroked), (17, 101, 50, 4, RectKind::Filled)]
@@ -278,7 +283,7 @@ use xpui_chrome::{Metrics, draw_progress_bar};
 
 # testing::install();
 # testing::reset();
-draw_progress_bar(&Metrics::DEFAULT, Rect::new(16, 100, 202, 6), 12, 0);
+draw_progress_bar(&testing::TestHost, &Metrics::DEFAULT, Rect::new(16, 100, 202, 6), 12, 0);
 assert_eq!(testing::drawn_rects(), [(16, 100, 202, 6, RectKind::Stroked)]);
 ```
 
@@ -289,21 +294,14 @@ assert_eq!(testing::drawn_rects(), [(16, 100, 202, 6, RectKind::Stroked)]);
 The hints along the bottom, one per key the device says it has.
 
 ```text
-pub fn draw_button_hints(
-    metrics: &Metrics,
-    labels: &Labels,
-    keys: &KeyRow,
-    back: &Hint,
-    confirm: &Hint,
-    previous: &Hint,
-    next: &Hint,
-)
+pub fn draw_button_hints<C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, labels: &Labels, keys: &KeyRow, back: &Hint, confirm: &Hint, previous: &Hint, next: &Hint)
 ```
 
 ![A hint bar under a rule reading Back, Select, Up and Down, each centred in a quarter of the width](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_button_hints.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `metrics` | The band is `button_hints_height` tall along the bottom of the panel. `0` or less draws nothing. |
 | `labels` | The words a `Hint` that is not text resolves to. See [`Labels`](metrics-and-labels.md#labels). |
 | `keys` | The device's key row, left to right: how many slots, and which job each has. See [`KeyRow`](metrics-and-labels.md#re-exports). |
@@ -351,7 +349,7 @@ use xpui_chrome::{Labels, Metrics, draw_button_hints};
 # testing::install();
 # testing::reset();
 let standard = Hint::Standard;
-draw_button_hints(&Metrics::DEFAULT, &Labels::ENGLISH, &KeyRow::READER, &standard, &standard, &standard, &standard);
+draw_button_hints(&testing::TestHost, &Metrics::DEFAULT, &Labels::ENGLISH, &KeyRow::READER, &standard, &standard, &standard, &standard);
 
 // Four 120-pixel slots across 480, each word centred; the small face is 5 pixels a character.
 let text = testing::drawn_text();
@@ -368,7 +366,7 @@ use xpui_chrome::{Labels, Metrics, draw_button_hints};
 
 # testing::install();
 # testing::reset();
-draw_button_hints(
+draw_button_hints(&testing::TestHost, 
     &Metrics::DEFAULT,
     &Labels::ENGLISH,
     &KeyRow::READER,
@@ -395,7 +393,7 @@ const BADGE: KeyRow = KeyRow::new(&[RowKey::Confirm, RowKey::Back, RowKey::Unass
 # testing::install();
 # testing::reset();
 let standard = Hint::Standard;
-draw_button_hints(&Metrics::DEFAULT, &Labels::ENGLISH_NARROW, &BADGE, &standard, &standard, &standard, &standard);
+draw_button_hints(&testing::TestHost, &Metrics::DEFAULT, &Labels::ENGLISH_NARROW, &BADGE, &standard, &standard, &standard, &standard);
 
 // Three 160-pixel slots: OK over the first key, Back over the second, and no
 // slot for Previous or Next.
@@ -415,7 +413,7 @@ use xpui_chrome::{Labels, Metrics, draw_button_hints};
 # testing::reset();
 let touch = Metrics::DEFAULT.without_button_hints();
 let standard = Hint::Standard;
-draw_button_hints(&touch, &Labels::ENGLISH, &KeyRow::READER, &standard, &standard, &standard, &standard);
+draw_button_hints(&testing::TestHost, &touch, &Labels::ENGLISH, &KeyRow::READER, &standard, &standard, &standard, &standard);
 assert!(testing::ops_log().is_empty());
 ```
 

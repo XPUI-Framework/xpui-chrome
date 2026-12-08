@@ -3,10 +3,10 @@
 //! These paint through `xpui`'s fake host, which records every primitive, so
 //! each assertion is about pixels-as-drawn rather than about intent.
 
-use xpui::host::{Chrome, ControlState, Hint, RowField};
+use xpui::host::{Chrome, ControlState, FontId, FontStyle, Hint, IconRef, RowField, Surface};
 use xpui::host::{KeyRow, RowKey};
-use xpui::testing::{self, DrawOp, RectKind};
-use xpui::{Font, Rect, Renderer};
+use xpui::testing::{self, DrawOp, RectKind, TestHost};
+use xpui::{Font, Point, Rect, Renderer, Size};
 use xpui_chrome::{Labels, Metrics};
 
 const METRICS: Metrics = Metrics::DEFAULT;
@@ -36,10 +36,57 @@ const TRANSLATED_LABELS: Labels = Labels {
     ..Labels::ENGLISH
 };
 
+/// Makes each test backend a canvas by handing every primitive to `xpui`'s
+/// fake host, which records it: `plain_chrome!` paints on the backend itself.
+macro_rules! on_the_test_host {
+    ($($backend:ty),*) => {$(
+        impl Surface for $backend {
+            fn screen_size(&self) -> Size {
+                TestHost.screen_size()
+            }
+            fn clear(&self) {
+                TestHost.clear();
+            }
+            fn draw_text(&self, origin: Point, text: &str, font: FontId, style: FontStyle) {
+                TestHost.draw_text(origin, text, font, style);
+            }
+            fn fill_rect(&self, rect: Rect, black: bool) {
+                TestHost.fill_rect(rect, black);
+            }
+            fn stroke_rect(&self, rect: Rect) {
+                TestHost.stroke_rect(rect);
+            }
+            fn draw_line(&self, from: Point, to: Point) {
+                TestHost.draw_line(from, to);
+            }
+            fn fill_rect_dither(&self, rect: Rect, light: bool) {
+                TestHost.fill_rect_dither(rect, light);
+            }
+            fn scrim(&self, rect: Rect) {
+                TestHost.scrim(rect);
+            }
+            fn set_clip(&self, rect: Option<Rect>) {
+                TestHost.set_clip(rect);
+            }
+            fn draw_image(&self, origin: Point, data: &[u8], size: Size) {
+                TestHost.draw_image(origin, data, size);
+            }
+            fn draw_icon(&self, origin: Point, icon: IconRef) {
+                TestHost.draw_icon(origin, icon);
+            }
+            fn icon_size(&self, icon: IconRef) -> i32 {
+                TestHost.icon_size(icon)
+            }
+        }
+    )*};
+}
+
+on_the_test_host!(Plain, Badge, Translated);
+
 /// A backend that is nothing but the fake host, wearing this crate's `Chrome`.
 ///
 /// It exists to prove the macro produces a real `Chrome` impl, and that the
-/// impl reaches the installed canvas.
+/// impl paints on the backend it was written for.
 struct Plain;
 
 xpui_chrome::plain_chrome! {
@@ -1201,6 +1248,130 @@ fn every_preset_is_internally_consistent() {
         assert!(
             metrics.dialog_width_percent > 50 && metrics.dialog_width_percent <= 100,
             "{name}: a dialog narrower than half the panel is unreadable"
+        );
+    }
+}
+
+/// A canvas that only counts what lands on it.
+struct Counting(core::cell::Cell<usize>);
+
+impl Counting {
+    fn mark(&self) {
+        self.0.set(self.0.get() + 1);
+    }
+
+    fn take(&self) -> usize {
+        self.0.replace(0)
+    }
+}
+
+impl Surface for Counting {
+    fn screen_size(&self) -> Size {
+        TestHost.screen_size()
+    }
+    fn clear(&self) {
+        self.mark();
+    }
+    fn draw_text(&self, _: Point, _: &str, _: FontId, _: FontStyle) {
+        self.mark();
+    }
+    fn fill_rect(&self, _: Rect, _: bool) {
+        self.mark();
+    }
+    fn stroke_rect(&self, _: Rect) {
+        self.mark();
+    }
+    fn draw_line(&self, _: Point, _: Point) {
+        self.mark();
+    }
+    fn fill_rect_dither(&self, _: Rect, _: bool) {
+        self.mark();
+    }
+    fn scrim(&self, _: Rect) {
+        self.mark();
+    }
+    fn set_clip(&self, _: Option<Rect>) {}
+    fn draw_image(&self, _: Point, _: &[u8], _: Size) {
+        self.mark();
+    }
+    fn draw_icon(&self, _: Point, _: IconRef) {
+        self.mark();
+    }
+    fn icon_size(&self, _: IconRef) -> i32 {
+        0
+    }
+}
+
+/// Every function paints on the canvas it is handed and on nothing else: a
+/// backend that calls one paints itself, installed or not.
+#[test]
+fn every_function_paints_on_the_canvas_it_is_handed() {
+    let _ = start();
+    let canvas = Counting(core::cell::Cell::new(0));
+    let rect = Rect::new(0, 100, 400, 200);
+    let cells = |index: usize, field: RowField| match (index, field) {
+        (0, RowField::Title) => Some("Wi-Fi"),
+        _ => None,
+    };
+    let options = |index: usize| ["Never", "Always"].get(index).copied();
+    let back = IconRef {
+        size: 28,
+        ..xpui_chrome::Icon::Back.into()
+    };
+    let painters: [(&str, &dyn Fn()); 10] = [
+        ("draw_header", &|| {
+            xpui_chrome::draw_header(&canvas, &METRICS, Some("Settings"), Some("12:04"))
+        }),
+        ("draw_sub_header", &|| {
+            xpui_chrome::draw_sub_header(&canvas, &METRICS, rect, "Display", Some("3"))
+        }),
+        ("draw_list", &|| {
+            xpui_chrome::draw_list(&canvas, &METRICS, rect, 1, 0, &cells)
+        }),
+        ("draw_option_popup", &|| {
+            xpui_chrome::draw_option_popup(&canvas, &METRICS, "Sleep", &options, 2, 0)
+        }),
+        ("draw_slider", &|| {
+            xpui_chrome::draw_slider(&canvas, &METRICS, rect, 50, 100, ControlState::Idle)
+        }),
+        ("draw_progress_bar", &|| {
+            xpui_chrome::draw_progress_bar(&canvas, &METRICS, rect, 50, 100)
+        }),
+        ("draw_scroll_indicator", &|| {
+            xpui_chrome::draw_scroll_indicator(&canvas, &METRICS, rect, 900, 300, 0)
+        }),
+        ("draw_button_hints", &|| {
+            xpui_chrome::draw_button_hints(
+                &canvas,
+                &METRICS,
+                &LABELS,
+                &KEYS,
+                &Hint::Standard,
+                &Hint::Standard,
+                &Hint::Standard,
+                &Hint::Standard,
+            )
+        }),
+        ("draw_icon", &|| {
+            xpui_chrome::draw_icon(
+                &canvas,
+                Point::new(0, 0),
+                IconRef {
+                    size: 16,
+                    ..xpui_chrome::Icon::Sun.into()
+                },
+            )
+        }),
+        ("draw_icon, the back arrow", &|| {
+            xpui_chrome::draw_icon(&canvas, Point::new(0, 0), back)
+        }),
+    ];
+    for (name, paint) in painters {
+        paint();
+        assert!(canvas.take() > 0, "{name} drew nothing on its canvas");
+        assert!(
+            testing::ops_log().is_empty(),
+            "{name} drew on the installed host"
         );
     }
 }

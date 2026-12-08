@@ -1,7 +1,7 @@
 //! Icons drawn from lines and rectangles.
 //!
 //! A backend sitting on a drawing library has no asset set, and
-//! `Canvas::draw_icon` quietly does nothing — an `Icon` leaves a hole where a
+//! `Surface::draw_icon` quietly does nothing — an `Icon` leaves a hole where a
 //! screen expected a glyph, and `icon_size` reporting 0 means the layout does
 //! not even reserve space for it. These are drawn, not stored: no bitmaps, no
 //! font, nothing in flash, and at 16 to 32 pixels on a 1-bit panel a drawn
@@ -11,8 +11,8 @@
 //! [`Icon`] is this crate's answer; a backend that ships real assets maps the
 //! same names onto those instead.
 
-use xpui::host::IconRef;
-use xpui::{Point, Rect, Renderer};
+use xpui::host::{IconRef, Surface};
+use xpui::{Point, Rect};
 
 /// The icons this crate can draw.
 ///
@@ -105,7 +105,7 @@ pub fn icon_size(icon: IconRef) -> i32 {
 }
 
 /// Draws `icon` with its top-left corner at `origin`.
-pub fn draw_icon(origin: Point, icon: IconRef) {
+pub fn draw_icon<C: Surface + ?Sized>(canvas: &C, origin: Point, icon: IconRef) {
     let size = icon_size(icon);
     let Some(kind) = Icon::from_kind(icon.kind) else {
         return;
@@ -119,19 +119,19 @@ pub fn draw_icon(origin: Point, icon: IconRef) {
     let solid = icon.variant != 0;
 
     match kind {
-        Icon::Sun => sun(bounds, solid),
-        Icon::Moon => moon(bounds, solid),
-        Icon::Gear => gear(bounds, solid),
-        Icon::ChevronLeft => chevron(bounds, -1, 0),
-        Icon::ChevronRight => chevron(bounds, 1, 0),
-        Icon::ChevronUp => chevron(bounds, 0, -1),
-        Icon::ChevronDown => chevron(bounds, 0, 1),
-        Icon::Check => check(bounds),
-        Icon::Cross => cross(bounds),
-        Icon::Battery => battery(bounds, solid),
-        Icon::Wifi => wifi(bounds),
-        Icon::Book => book(bounds, solid),
-        Icon::Back => xpui::BackArrow::draw(bounds),
+        Icon::Sun => sun(canvas, bounds, solid),
+        Icon::Moon => moon(canvas, bounds, solid),
+        Icon::Gear => gear(canvas, bounds, solid),
+        Icon::ChevronLeft => chevron(canvas, bounds, -1, 0),
+        Icon::ChevronRight => chevron(canvas, bounds, 1, 0),
+        Icon::ChevronUp => chevron(canvas, bounds, 0, -1),
+        Icon::ChevronDown => chevron(canvas, bounds, 0, 1),
+        Icon::Check => check(canvas, bounds),
+        Icon::Cross => cross(canvas, bounds),
+        Icon::Battery => battery(canvas, bounds, solid),
+        Icon::Wifi => wifi(canvas, bounds),
+        Icon::Book => book(canvas, bounds, solid),
+        Icon::Back => xpui::BackArrow::draw(canvas, bounds),
     }
 }
 
@@ -160,7 +160,7 @@ fn half_width(radius: i32, row: i32) -> i32 {
     half
 }
 
-fn disc(bounds: Rect, radius: i32, filled: bool) {
+fn disc<C: Surface + ?Sized>(canvas: &C, bounds: Rect, radius: i32, filled: bool) {
     let middle = centre(bounds);
     for row in -radius..=radius {
         let half = half_width(radius, row);
@@ -168,7 +168,7 @@ fn disc(bounds: Rect, radius: i32, filled: bool) {
             continue;
         }
         if filled {
-            Renderer::fill_rect(
+            canvas.fill_rect(
                 Rect::new(middle.x - half, middle.y + row, half * 2, 1),
                 true,
             );
@@ -179,21 +179,21 @@ fn disc(bounds: Rect, radius: i32, filled: bool) {
         // the circle turns over, or the cap comes out as two loose dots.
         let above = half_width(radius, row - 1).min(half_width(radius, row + 1));
         if half - above > 1 {
-            Renderer::fill_rect(
+            canvas.fill_rect(
                 Rect::new(middle.x - half, middle.y + row, half * 2, 1),
                 true,
             );
         } else {
-            Renderer::fill_rect(Rect::new(middle.x - half, middle.y + row, 1, 1), true);
-            Renderer::fill_rect(Rect::new(middle.x + half - 1, middle.y + row, 1, 1), true);
+            canvas.fill_rect(Rect::new(middle.x - half, middle.y + row, 1, 1), true);
+            canvas.fill_rect(Rect::new(middle.x + half - 1, middle.y + row, 1, 1), true);
         }
     }
 }
 
-fn sun(bounds: Rect, solid: bool) {
+fn sun<C: Surface + ?Sized>(canvas: &C, bounds: Rect, solid: bool) {
     let middle = centre(bounds);
     let radius = bounds.width() / 4;
-    disc(bounds, radius, solid);
+    disc(canvas, bounds, radius, solid);
 
     let reach = bounds.width() / 2 - 1;
     let inner = radius + radius / 2;
@@ -207,7 +207,7 @@ fn sun(bounds: Rect, solid: bool) {
         (-1, 1),
         (-1, -1),
     ] {
-        Renderer::draw_line(
+        canvas.draw_line(
             Point::new(middle.x + dx * inner, middle.y + dy * inner),
             Point::new(middle.x + dx * reach, middle.y + dy * reach),
         );
@@ -218,37 +218,38 @@ fn sun(bounds: Rect, solid: bool) {
 ///
 /// Always filled, whatever `variant` asked for: an *outlined* crescent is an
 /// arc with the bite erasing half of it, which reads as a bracket.
-fn moon(bounds: Rect, _solid: bool) {
+fn moon<C: Surface + ?Sized>(canvas: &C, bounds: Rect, _solid: bool) {
     let radius = bounds.width() / 2 - 1;
-    disc(bounds, radius, true);
+    disc(canvas, bounds, radius, true);
 
     // Offset by half a radius and slightly larger, which is what leaves a
     // crescent rather than a disc with a dent in it.
     let middle = centre(bounds);
     bite(
+        canvas,
         Point::new(middle.x + radius / 2, middle.y - radius / 6),
         radius,
     );
 }
 
 /// Clears a disc, so whatever it overlaps is cut away.
-fn bite(middle: Point, radius: i32) {
+fn bite<C: Surface + ?Sized>(canvas: &C, middle: Point, radius: i32) {
     for row in -radius..=radius {
         let half = half_width(radius, row);
         if half <= 0 {
             continue;
         }
-        Renderer::fill_rect(
+        canvas.fill_rect(
             Rect::new(middle.x - half, middle.y + row, half * 2, 1),
             false,
         );
     }
 }
 
-fn gear(bounds: Rect, solid: bool) {
+fn gear<C: Surface + ?Sized>(canvas: &C, bounds: Rect, solid: bool) {
     let middle = centre(bounds);
     let radius = bounds.width() / 3;
-    disc(bounds, radius, solid);
+    disc(canvas, bounds, radius, solid);
 
     // Four teeth. Eight would be truer to a gear and indistinguishable at
     // sixteen pixels.
@@ -256,12 +257,12 @@ fn gear(bounds: Rect, solid: bool) {
     for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
         let x = middle.x + dx * radius - tooth / 2;
         let y = middle.y + dy * radius - tooth / 2;
-        Renderer::fill_rect(Rect::new(x, y, tooth, tooth), true);
+        canvas.fill_rect(Rect::new(x, y, tooth, tooth), true);
     }
 }
 
 /// An arrowhead pointing along (`dx`, `dy`).
-fn chevron(bounds: Rect, dx: i32, dy: i32) {
+fn chevron<C: Surface + ?Sized>(canvas: &C, bounds: Rect, dx: i32, dy: i32) {
     let middle = centre(bounds);
     let reach = bounds.width() / 3;
     let tip = Point::new(middle.x + dx * reach, middle.y + dy * reach);
@@ -269,7 +270,7 @@ fn chevron(bounds: Rect, dx: i32, dy: i32) {
     // Perpendicular to the direction of travel.
     let (px, py) = (dy, dx);
     for side in [-1, 1] {
-        Renderer::draw_line(
+        canvas.draw_line(
             tip,
             Point::new(
                 middle.x - dx * reach + px * side * reach,
@@ -279,33 +280,33 @@ fn chevron(bounds: Rect, dx: i32, dy: i32) {
     }
 }
 
-fn check(bounds: Rect) {
+fn check<C: Surface + ?Sized>(canvas: &C, bounds: Rect) {
     let middle = centre(bounds);
     let reach = bounds.width() / 3;
-    Renderer::draw_line(
+    canvas.draw_line(
         Point::new(middle.x - reach, middle.y),
         Point::new(middle.x - reach / 3, middle.y + reach),
     );
-    Renderer::draw_line(
+    canvas.draw_line(
         Point::new(middle.x - reach / 3, middle.y + reach),
         Point::new(middle.x + reach, middle.y - reach),
     );
 }
 
-fn cross(bounds: Rect) {
+fn cross<C: Surface + ?Sized>(canvas: &C, bounds: Rect) {
     let middle = centre(bounds);
     let reach = bounds.width() / 3;
-    Renderer::draw_line(
+    canvas.draw_line(
         Point::new(middle.x - reach, middle.y - reach),
         Point::new(middle.x + reach, middle.y + reach),
     );
-    Renderer::draw_line(
+    canvas.draw_line(
         Point::new(middle.x + reach, middle.y - reach),
         Point::new(middle.x - reach, middle.y + reach),
     );
 }
 
-fn battery(bounds: Rect, solid: bool) {
+fn battery<C: Surface + ?Sized>(canvas: &C, bounds: Rect, solid: bool) {
     let width = bounds.width() * 3 / 4;
     let height = bounds.height() / 2;
     let middle = centre(bounds);
@@ -315,17 +316,17 @@ fn battery(bounds: Rect, solid: bool) {
         width - 2,
         height,
     );
-    Renderer::stroke_rect(body);
+    canvas.stroke_rect(body);
 
     // The terminal, on the right.
     let nub = (height / 3).max(1);
-    Renderer::fill_rect(
+    canvas.fill_rect(
         Rect::new(body.x() + body.width(), middle.y - nub / 2, 2, nub),
         true,
     );
 
     if solid {
-        Renderer::fill_rect(
+        canvas.fill_rect(
             Rect::new(
                 body.x() + 2,
                 body.y() + 2,
@@ -339,27 +340,27 @@ fn battery(bounds: Rect, solid: bool) {
 
 /// Three arcs over a dot. The arcs are chevrons pointing up, which at this
 /// size is what an arc looks like anyway.
-fn wifi(bounds: Rect) {
+fn wifi<C: Surface + ?Sized>(canvas: &C, bounds: Rect) {
     let middle = centre(bounds);
     let base = bounds.y() + bounds.height() * 3 / 4;
 
-    Renderer::fill_rect(Rect::new(middle.x - 1, base, 2, 2), true);
+    canvas.fill_rect(Rect::new(middle.x - 1, base, 2, 2), true);
 
     for step in 1..=3 {
         let spread = bounds.width() * step / 8;
         let lift = base - bounds.height() * step / 5;
-        Renderer::draw_line(
+        canvas.draw_line(
             Point::new(middle.x - spread, lift + spread / 2),
             Point::new(middle.x, lift),
         );
-        Renderer::draw_line(
+        canvas.draw_line(
             Point::new(middle.x, lift),
             Point::new(middle.x + spread, lift + spread / 2),
         );
     }
 }
 
-fn book(bounds: Rect, solid: bool) {
+fn book<C: Surface + ?Sized>(canvas: &C, bounds: Rect, solid: bool) {
     let width = bounds.width() * 3 / 4;
     let height = bounds.height() * 3 / 4;
     let middle = centre(bounds);
@@ -372,14 +373,14 @@ fn book(bounds: Rect, solid: bool) {
     if solid {
         // In paper, as the moon's bite is: an ink spine on an ink cover is a
         // black square. Inset so the cover still closes above and below it.
-        Renderer::fill_rect(cover, true);
+        canvas.fill_rect(cover, true);
         let inset = Rect::new(spine, cover.y() + 2, 1, (cover.height() - 4).max(1));
-        Renderer::fill_rect(inset, false);
+        canvas.fill_rect(inset, false);
         return;
     }
 
-    Renderer::stroke_rect(cover);
-    Renderer::draw_line(
+    canvas.stroke_rect(cover);
+    canvas.draw_line(
         Point::new(spine, cover.y()),
         Point::new(spine, cover.y() + cover.height() - 1),
     );

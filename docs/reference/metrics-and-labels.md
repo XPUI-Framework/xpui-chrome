@@ -71,7 +71,7 @@ What the numbers have to keep true:
 - **`spacing_small` stays smaller than `vertical_spacing`**, or a heading reads
   as belonging to what sits above it. `SMALL` keeps it so even squeezed to 2
   against 4.
-- **`selection_marker_width` is a bar, not an inversion.** `Canvas::draw_text`
+- **`selection_marker_width` is a bar, not an inversion.** `Surface::draw_text`
   always paints ink, so ink-on-ink would erase the label.
 - **`sub_header_height` is a minimum.** `ThemeMetric::SubHeaderHeight` answers
   this or the small face's line height, whichever is larger: fonts are
@@ -392,7 +392,7 @@ const PORTUGUESE: Labels = Labels {
 
 # xpui::testing::install();
 # xpui::testing::reset();
-draw_button_hints(&Metrics::DEFAULT, &PORTUGUESE, &KeyRow::READER, &Hint::Cancel, &Hint::Done, &Hint::Standard, &Hint::Standard);
+draw_button_hints(&xpui::testing::TestHost, &Metrics::DEFAULT, &PORTUGUESE, &KeyRow::READER, &Hint::Cancel, &Hint::Done, &Hint::Standard, &Hint::Standard);
 
 let text = xpui::testing::drawn_text();
 let words: Vec<&str> = text.iter().map(|(_, _, word, _, _)| word.as_str()).collect();

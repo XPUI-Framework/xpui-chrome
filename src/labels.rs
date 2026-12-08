@@ -63,12 +63,14 @@ impl Labels {
     /// is how a hint bar ends up overrunning its slot.
     pub const fn for_panel(width: i32, height: i32) -> Labels {
         let _ = width;
-        if height <= 160 {
-            Labels::ENGLISH_SHORT
+        // Picked by reference and copied once: a copy per branch is a
+        // `memcpy` call per branch, in every image.
+        *if height <= 160 {
+            &Labels::ENGLISH_SHORT
         } else if height <= 320 {
-            Labels::ENGLISH_NARROW
+            &Labels::ENGLISH_NARROW
         } else {
-            Labels::ENGLISH
+            &Labels::ENGLISH
         }
     }
 }

@@ -1,7 +1,7 @@
 # Icons
 
 Twelve icons drawn from lines and rectangles, for a backend with no asset set.
-A backend on a drawing library has no bitmaps to answer `Canvas::draw_icon`
+A backend on a drawing library has no bitmaps to answer `Surface::draw_icon`
 with, so an icon leaves a hole, and an `icon_size` of 0 means the layout does
 not even reserve space for it. These are drawn, not stored: no bitmaps, no font,
 nothing in flash, and at 16 to 32 pixels on a 1-bit panel a drawn glyph and a
@@ -10,7 +10,7 @@ stored one look much the same.
 ![The twelve icons in two rows, outlined above and solid below: sun, moon, gear, four chevrons, check, cross, battery, wifi and book](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_icons.png)
 
 They are not one of the eight components: `xpui` asks for an icon by kind,
-through the host's `Canvas`, and `IconRef::kind` is opaque to the framework: the
+through the host's `Surface`, and `IconRef::kind` is opaque to the framework: the
 host decides what 3 means. `Icon` is this crate's answer. A backend that ships
 real assets maps the same names onto those instead.
 
@@ -149,20 +149,21 @@ assert_eq!(Icon::Book.kind(), 11);
 Draws `icon` with its top-left corner at `origin`.
 
 ```text
-pub fn draw_icon(origin: Point, icon: IconRef)
+pub fn draw_icon<C: Surface + ?Sized>(canvas: &C, origin: Point, icon: IconRef)
 ```
 
 ![A book and a sun each drawn at 8, 16, 24, 32 and 48 pixels, left to right, sitting on one line](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_icon_sizes.png)
 
 | Parameter | Meaning |
 |---|---|
+| `canvas` | What it paints on: the backend that called it. |
 | `origin` | The top-left corner of the icon's square. |
 | `icon` | `kind` is one of `Icon`'s kinds; `variant` other than 0 asks for the solid one; `size` is the edge to draw at, as [`icon_size`](#icon_size) rounds it. |
 
-It paints through the installed host with lines and rectangles alone, so a
+It paints on `canvas` with lines and rectangles alone, so a
 backend with no bitmap font still has icons. It draws nothing for a kind that is
 not an `Icon`, or for a size [`icon_size`](#icon_size) answers 0 to. A backend
-answers `Canvas::draw_icon` and `Canvas::icon_size` with this function and its
+answers `Surface::draw_icon` and `Surface::icon_size` with this function and its
 neighbour.
 
 **Example — a check at 16 pixels**
@@ -175,7 +176,7 @@ use xpui_chrome::{Icon, draw_icon};
 
 # testing::install();
 # testing::reset();
-draw_icon(Point::new(100, 100), IconRef { size: 16, ..Icon::Check.into() });
+draw_icon(&testing::TestHost, Point::new(100, 100), IconRef { size: 16, ..Icon::Check.into() });
 
 let strokes = testing::ops_log()
     .into_iter()
@@ -194,8 +195,8 @@ use xpui_chrome::{Icon, draw_icon};
 
 # testing::install();
 # testing::reset();
-draw_icon(Point::new(0, 0), IconRef::new(99));
-draw_icon(Point::new(0, 0), IconRef { size: 6, ..Icon::Sun.into() });
+draw_icon(&testing::TestHost, Point::new(0, 0), IconRef::new(99));
+draw_icon(&testing::TestHost, Point::new(0, 0), IconRef { size: 6, ..Icon::Sun.into() });
 assert!(testing::ops_log().is_empty());
 ```
 

@@ -1,7 +1,7 @@
 //! The themed list: how tall a row is, how many fit, and how one is drawn.
 
-use xpui::host::RowField;
-use xpui::{Font, Rect, Renderer};
+use xpui::host::{RowField, Surface};
+use xpui::{Font, Rect};
 
 use super::text::{centred_y, draw_truncated};
 use crate::metrics::Metrics;
@@ -46,7 +46,8 @@ pub fn row_height<'a>(
 }
 
 /// The themed list, drawing only the rows that fit entirely inside `rect`.
-pub fn draw_list<'a>(
+pub fn draw_list<'a, C: Surface + ?Sized>(
+    canvas: &C,
     metrics: &Metrics,
     rect: Rect,
     rows: usize,
@@ -64,11 +65,19 @@ pub fn draw_list<'a>(
             break;
         }
         let bounds = Rect::new(rect.x(), top, rect.width(), height);
-        draw_row(metrics, bounds, index as i32 == selected, index, row);
+        draw_row(
+            canvas,
+            metrics,
+            bounds,
+            index as i32 == selected,
+            index,
+            row,
+        );
     }
 }
 
-pub(super) fn draw_row<'a>(
+pub(super) fn draw_row<'a, C: Surface + ?Sized>(
+    canvas: &C,
     metrics: &Metrics,
     bounds: Rect,
     selected: bool,
@@ -80,11 +89,11 @@ pub(super) fn draw_row<'a>(
     if selected {
         // A bar down the leading edge, plus an outline. Not an inverted fill:
         // text is always ink, so ink-on-ink would erase the label.
-        Renderer::fill_rect(
+        canvas.fill_rect(
             Rect::new(bounds.x(), bounds.y(), marker, bounds.height()),
             true,
         );
-        Renderer::stroke_rect(bounds);
+        canvas.stroke_rect(bounds);
     }
 
     let text_x = bounds.x() + marker + metrics.spacing_small * 2;
@@ -97,6 +106,7 @@ pub(super) fn draw_row<'a>(
         let value_font = Font::ui();
         let width = value_font.text_width(value).min(room.max(0));
         draw_truncated(
+            canvas,
             bounds.x() + bounds.width() - metrics.spacing_small * 2 - width,
             centred_y(bounds, value_font),
             value,
@@ -116,8 +126,9 @@ pub(super) fn draw_row<'a>(
             let small = Font::ui_small();
             let block = title_font.line_height() + small.line_height();
             let top = bounds.y() + (bounds.height() - block).max(0) / 2;
-            draw_truncated(text_x, top, title, title_font, room);
+            draw_truncated(canvas, text_x, top, title, title_font, room);
             draw_truncated(
+                canvas,
                 text_x,
                 top + title_font.line_height(),
                 subtitle,
@@ -126,6 +137,7 @@ pub(super) fn draw_row<'a>(
             );
         }
         None => draw_truncated(
+            canvas,
             text_x,
             centred_y(bounds, title_font),
             title,

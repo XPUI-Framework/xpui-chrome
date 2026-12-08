@@ -58,7 +58,7 @@ fn a_solid_book_keeps_its_spine() {
         size: 16,
         ..Icon::Book.into()
     };
-    draw_icon(Point::new(0, 0), solid);
+    draw_icon(&testing::TestHost, Point::new(0, 0), solid);
 
     let fills: Vec<_> = testing::ops_log()
         .into_iter()
@@ -91,6 +91,7 @@ fn the_back_icon_is_the_wide_arrow() {
     testing::install();
     testing::reset();
     draw_icon(
+        &testing::TestHost,
         Point::new(0, 0),
         IconRef {
             size: 28,

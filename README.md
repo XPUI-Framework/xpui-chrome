@@ -28,7 +28,7 @@ Every document in this repository is listed in [docs/README.md](docs/README.md).
 xpui-chrome = { git = "https://github.com/XPUI-Framework/xpui-chrome", branch = "main" }
 ```
 
-Your backend implements `Canvas`, `TextMetrics`, `InputSource` and `Clock` —
+Your backend implements `Surface`, `TextMetrics`, `InputSource` and `Clock` —
 the contract is [`docs/host.md`](https://github.com/XPUI-Framework/xpui-framework/blob/main/docs/host.md)
 — and one macro writes the whole of the fifth, `Chrome`:
 
@@ -48,6 +48,20 @@ xpui_chrome::plain_chrome! {
     keys: |_backend| &KEYS,
     request_update: |backend| backend.flush(),
 }
+# impl xpui::host::Surface for MyBackend {
+#     fn screen_size(&self) -> xpui::Size { xpui::Size { width: 480, height: 800 } }
+#     fn clear(&self) {}
+#     fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+#     fn fill_rect(&self, _: xpui::Rect, _: bool) {}
+#     fn stroke_rect(&self, _: xpui::Rect) {}
+#     fn draw_line(&self, _: xpui::Point, _: xpui::Point) {}
+#     fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+#     fn scrim(&self, _: xpui::Rect) {}
+#     fn set_clip(&self, _: Option<xpui::Rect>) {}
+#     fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+#     fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+#     fn icon_size(&self, _: xpui::host::IconRef) -> i32 { 0 }
+# }
 ```
 
 Four things go in because four parties own them: the metrics come from

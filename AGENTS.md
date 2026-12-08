@@ -4,8 +4,9 @@
 
 The eight themed components `xpui` asks a backend to paint — a list, a
 dialog, a slider, a progress bar, a header, a sub-header, a button-hint bar
-and a scroll indicator — painted from drawing primitives alone, through the
-`Renderer` and `Font` façades of whichever host is installed. One macro,
+and a scroll indicator — painted from drawing primitives alone, on the
+`Surface` each function is handed and measured through the `Font` façade of
+whichever host is installed. One macro,
 `plain_chrome!`, writes a backend's whole `Chrome` implementation from four
 things it passes in.
 

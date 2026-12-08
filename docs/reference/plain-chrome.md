@@ -52,7 +52,7 @@ The arguments are given in this order, and the trailing comma is optional.
 | Argument | Meaning |
 |---|---|
 | `generic` | Optional. The implementation's generic parameters with their bounds, `[D: DrawTarget]`, spliced into `impl<…>`. |
-| `for` | The backend type the implementation is for. It must implement `Canvas` and `TextMetrics`, because everything painted goes through them. |
+| `for` | The backend type the implementation is for. It must implement `Surface` and `TextMetrics`, because everything painted goes through them. |
 | `metrics` | A `&Metrics`: every number the components paint to. See [`Metrics`](metrics-and-labels.md#metrics). |
 | `labels` | A `&Labels`: the words on the hint bar. See [`Labels`](metrics-and-labels.md#labels). |
 | `keys` | A `&KeyRow`: which key sits in each slot of the hint bar, left to right. See [`KeyRow`](metrics-and-labels.md#re-exports). |
@@ -133,6 +133,20 @@ xpui_chrome::plain_chrome! {
     keys: |_backend| &KEYS,
     request_update: |backend| backend.flush(),
 }
+# impl xpui::host::Surface for MyBackend {
+#     fn screen_size(&self) -> xpui::Size { xpui::Size { width: 480, height: 800 } }
+#     fn clear(&self) {}
+#     fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+#     fn fill_rect(&self, _: xpui::Rect, _: bool) {}
+#     fn stroke_rect(&self, _: xpui::Rect) {}
+#     fn draw_line(&self, _: xpui::Point, _: xpui::Point) {}
+#     fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+#     fn scrim(&self, _: xpui::Rect) {}
+#     fn set_clip(&self, _: Option<xpui::Rect>) {}
+#     fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+#     fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+#     fn icon_size(&self, _: xpui::host::IconRef) -> i32 { 0 }
+# }
 ```
 
 **Example — a backend carrying its own**
@@ -166,6 +180,20 @@ let badge = Badge {
 assert_eq!(badge.metric(ThemeMetric::ListRowHeight), 24);
 badge.request_update();
 assert!(badge.dirty.get());
+# impl xpui::host::Surface for Badge {
+#     fn screen_size(&self) -> xpui::Size { xpui::Size { width: 480, height: 800 } }
+#     fn clear(&self) {}
+#     fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+#     fn fill_rect(&self, _: xpui::Rect, _: bool) {}
+#     fn stroke_rect(&self, _: xpui::Rect) {}
+#     fn draw_line(&self, _: xpui::Point, _: xpui::Point) {}
+#     fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+#     fn scrim(&self, _: xpui::Rect) {}
+#     fn set_clip(&self, _: Option<xpui::Rect>) {}
+#     fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+#     fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+#     fn icon_size(&self, _: xpui::host::IconRef) -> i32 { 0 }
+# }
 ```
 
 **Example — a generic backend**
@@ -191,12 +219,26 @@ xpui_chrome::plain_chrome! {
     request_update: |_panel| {},
 }
 # let _ = Panel { display: (), metrics: Metrics::DEFAULT }.display;
+# impl<D> xpui::host::Surface for Panel<D> {
+#     fn screen_size(&self) -> xpui::Size { xpui::Size { width: 480, height: 800 } }
+#     fn clear(&self) {}
+#     fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+#     fn fill_rect(&self, _: xpui::Rect, _: bool) {}
+#     fn stroke_rect(&self, _: xpui::Rect) {}
+#     fn draw_line(&self, _: xpui::Point, _: xpui::Point) {}
+#     fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+#     fn scrim(&self, _: xpui::Rect) {}
+#     fn set_clip(&self, _: Option<xpui::Rect>) {}
+#     fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+#     fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+#     fn icon_size(&self, _: xpui::host::IconRef) -> i32 { 0 }
+# }
 ```
 
 **Example — what the written implementation paints**
 
-It paints through the installed host, so a call on the backend lands on
-whichever canvas is installed: here, `xpui`'s recording fake.
+It paints on the backend itself, which is a canvas: here, one that hands
+every primitive to `xpui`'s recording fake.
 
 ```rust
 use xpui::host::{Chrome, Hint};
@@ -219,6 +261,21 @@ Plain.draw_button_hints(&Hint::Standard, &Hint::Done, &Hint::None, &Hint::None);
 let text = xpui::testing::drawn_text();
 let words: Vec<&str> = text.iter().map(|(_, _, word, _, _)| word.as_str()).collect();
 assert_eq!(words, ["Back", "Done"]);
+# impl xpui::host::Surface for Plain {
+#     // Every primitive goes to `xpui`'s recording fake.
+#     fn screen_size(&self) -> xpui::Size { xpui::testing::TestHost.screen_size() }
+#     fn clear(&self) { xpui::testing::TestHost.clear() }
+#     fn draw_text(&self, origin: xpui::Point, text: &str, font: xpui::host::FontId, style: xpui::host::FontStyle) { xpui::testing::TestHost.draw_text(origin, text, font, style) }
+#     fn fill_rect(&self, rect: xpui::Rect, black: bool) { xpui::testing::TestHost.fill_rect(rect, black) }
+#     fn stroke_rect(&self, rect: xpui::Rect) { xpui::testing::TestHost.stroke_rect(rect) }
+#     fn draw_line(&self, from: xpui::Point, to: xpui::Point) { xpui::testing::TestHost.draw_line(from, to) }
+#     fn fill_rect_dither(&self, rect: xpui::Rect, light: bool) { xpui::testing::TestHost.fill_rect_dither(rect, light) }
+#     fn scrim(&self, rect: xpui::Rect) { xpui::testing::TestHost.scrim(rect) }
+#     fn set_clip(&self, rect: Option<xpui::Rect>) { xpui::testing::TestHost.set_clip(rect) }
+#     fn draw_image(&self, origin: xpui::Point, data: &[u8], size: xpui::Size) { xpui::testing::TestHost.draw_image(origin, data, size) }
+#     fn draw_icon(&self, origin: xpui::Point, icon: xpui::host::IconRef) { xpui::testing::TestHost.draw_icon(origin, icon) }
+#     fn icon_size(&self, icon: xpui::host::IconRef) -> i32 { xpui::testing::TestHost.icon_size(icon) }
+# }
 ```
 
 **See also:** [`Metrics`](metrics-and-labels.md#metrics), [`Labels`](metrics-and-labels.md#labels), [`draw_button_hints`](painting.md#draw_button_hints), [painting](painting.md)
