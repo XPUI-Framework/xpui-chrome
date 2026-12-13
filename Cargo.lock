@@ -9,7 +9,7 @@ source = "git+https://github.com/XPUI-Framework/xpui-framework?branch=main#13aec
 
 [[package]]
 name = "xpui-chrome"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "xpui",
 ]

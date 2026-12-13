@@ -49,8 +49,8 @@ the targets `BARE_METAL` names; they are the only checks that reach its
 - **Measure text through the host.** `Font::text_width` and `line_height`,
   never an estimate — a label reserved by guess overruns its slot.
 - **One layout function serves the dialog's painter and its hit-test.** The
-  rows and their rects come from `popup_layout`, read by `draw_option_popup`
-  and `option_popup_row_rect` alike. Two copies of one geometry drift by a
+  rows and their rects come from `option_popup_layout`, read by
+  `draw_option_popup` and `option_popup_row_rect` alike. Two copies of one geometry drift by a
   pixel and paint row 3 where row 2 answers a tap.
 - **The knob carries the focus mark**, not the track; `docs/design.md` says
   why, and why a second shade is not available on one bit.
