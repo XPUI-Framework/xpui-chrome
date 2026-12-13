@@ -168,7 +168,7 @@ fn an_option_popup() {
     for (name, metrics) in PRESETS {
         start();
         xpui_chrome::draw_option_popup(&testing::TestHost, &metrics, "Sleep after", &options, 3, 2);
-        testing::assert_snapshot(&format!("popup_{name}"));
+        testing::assert_snapshot(&format!("option_popup_{name}"));
     }
 }
 

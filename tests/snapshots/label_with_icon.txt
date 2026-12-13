@@ -1,0 +1,5 @@
+clip        (4,4 16x16)
+shape       (6,6 12x12) rect stroke=1
+line        (10,6) -> (10,17)
+clip        none
+text        (25,4) "Library" font=1003 regular

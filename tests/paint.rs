@@ -33,6 +33,7 @@ const BADGE_KEYS: KeyRow = KeyRow::new(&[RowKey::Confirm, RowKey::Back, RowKey::
 /// here rather than hiding behind a default that happens to match.
 const TRANSLATED_LABELS: Labels = Labels {
     mode_hints: ["Ajustar", "Pronto", "Cancelar"],
+    axis_hints: ["Esquerda", "Direita"],
     ..Labels::ENGLISH
 };
 
@@ -159,21 +160,11 @@ fn every_dialog_row_is_painted_where_hit_testing_says_it_is() {
         testing::reset();
         backend.draw_option_popup("Font", &get, options.len(), index as i32);
 
-        // A selected row is outlined along exactly the rect it was painted
-        // in, and that outline is the last one drawn: the frame's come first.
-        // So equality, not "the label is somewhere inside" — a row shifted by
-        // less than its own height, or by any amount across, passes that.
-        let painted = testing::ops_log()
-            .into_iter()
-            .rev()
-            .find_map(|op| match op {
-                DrawOp::Rect {
-                    rect,
-                    kind: RectKind::Stroked,
-                    ..
-                } => Some(rect),
-                _ => None,
-            });
+        // A selected row is highlighted over exactly the rect it was painted
+        // in, and the highlight is the one grey drawn. So equality, not "the
+        // label is somewhere inside" — a row shifted by less than its own
+        // height, or by any amount across, passes that.
+        let painted = greys(&testing::ops_log()).map(|(_, rect)| rect);
 
         assert_eq!(
             backend.option_popup_row_rect("Font", &get, options.len(), index),
@@ -186,7 +177,7 @@ fn every_dialog_row_is_painted_where_hit_testing_says_it_is() {
 #[test]
 fn a_dialog_reports_no_rect_past_its_last_row() {
     let backend = start();
-    let get = |i: usize| ["A", "B"].get(i).copied();
+    let get = |index: usize| ["A", "B"].get(index).copied();
 
     assert!(backend.option_popup_row_rect("T", &get, 2, 1).is_some());
     assert!(
@@ -200,7 +191,7 @@ fn a_dialog_reports_no_rect_past_its_last_row() {
 #[test]
 fn a_dialog_clears_its_own_background_first() {
     let backend = start();
-    let get = |i: usize| ["A", "B"].get(i).copied();
+    let get = |index: usize| ["A", "B"].get(index).copied();
     backend.draw_option_popup("Pick", &get, 2, 0);
 
     let first_rect = testing::ops_log().into_iter().find_map(|op| match op {
@@ -214,6 +205,33 @@ fn a_dialog_clears_its_own_background_first() {
 }
 
 // -- lists -----------------------------------------------------------------
+
+/// Where the grey drawn among `ops` ends, and the rect it covers: the
+/// highlight behind a selected row, painted as dithered rows. `None` when
+/// nothing is grey.
+fn greys(ops: &[DrawOp]) -> Option<(usize, Rect)> {
+    let mut found: Option<(usize, Rect)> = None;
+    for (at, op) in ops.iter().enumerate() {
+        if let DrawOp::Rect {
+            rect,
+            kind: RectKind::Dither,
+            ..
+        } = op
+        {
+            let covered = match found {
+                None => *rect,
+                Some((_, seen)) => {
+                    let (left, top) = (seen.x().min(rect.x()), seen.y().min(rect.y()));
+                    let right = seen.right().max(rect.right());
+                    let bottom = seen.bottom().max(rect.bottom());
+                    Rect::new(left, top, right - left, bottom - top)
+                }
+            };
+            found = Some((at, covered));
+        }
+    }
+    found
+}
 
 #[test]
 fn a_list_draws_every_row_it_was_given() {
@@ -240,7 +258,9 @@ fn a_list_draws_every_row_it_was_given() {
 }
 
 /// Selection cannot invert the row — text is always ink, so ink-on-ink would
-/// erase the label. It is a marker bar plus an outline instead.
+/// erase the label. It is CrossPoint's Lyra highlight instead: light grey,
+/// rounded, over the whole row, behind its words, with no bar and no
+/// outline.
 #[test]
 fn the_selected_row_is_marked_without_hiding_its_label() {
     let backend = start();
@@ -248,32 +268,41 @@ fn the_selected_row_is_marked_without_hiding_its_label() {
 
     backend.draw_list(Rect::new(0, 0, 400, 400), 2, 1, &cells);
 
-    let filled: Vec<Rect> = testing::ops_log()
-        .into_iter()
-        .filter_map(|op| match op {
+    let ops = testing::ops_log();
+    let (at, rect) = greys(&ops).expect("one row is marked");
+    let stride = METRICS.list_row_height + METRICS.list_row_gap;
+    assert_eq!(rect, Rect::new(0, stride, 400, METRICS.list_row_height));
+    // Rounded: its first row is cut in at both ends, by a 6-pixel corner.
+    let top = ops.iter().find_map(|op| match op {
+        DrawOp::Rect {
+            rect,
+            kind: RectKind::Dither,
+            ..
+        } => Some(*rect),
+        _ => None,
+    });
+    assert_eq!(top, Some(Rect::new(4, stride, 392, 1)));
+    assert!(
+        !ops.iter().any(|op| matches!(
+            op,
             DrawOp::Rect {
-                rect,
                 kind: RectKind::Filled,
                 black: true,
-            } => Some(rect),
-            _ => None,
-        })
-        .collect();
-
-    assert_eq!(filled.len(), 1, "exactly one row is marked: {filled:?}");
-    assert_eq!(
-        filled[0].width(),
-        METRICS.selection_marker_width,
-        "the mark is a bar at the edge, not a fill over the whole row"
+                ..
+            } | DrawOp::Rect {
+                kind: RectKind::Stroked,
+                ..
+            }
+        )),
+        "no bar and no outline: {ops:?}"
     );
 
-    let drawn: Vec<String> = testing::drawn_text()
-        .into_iter()
-        .map(|(_, _, text, _, _)| text)
-        .collect();
+    let label = ops
+        .iter()
+        .position(|op| matches!(op, DrawOp::Text { text, .. } if text.as_str() == "Two"));
     assert!(
-        drawn.contains(&"Two".to_string()),
-        "and the selected row's own label survives"
+        label.is_some_and(|label| label > at),
+        "and the selected row's own label is drawn over it: {ops:?}"
     );
 }
 
@@ -445,6 +474,31 @@ fn the_mode_words_come_from_the_board() {
     assert!(drawn.contains(&"Edit".to_string()), "{drawn:?}");
 }
 
+/// Left and Right are the board's words, each over the key it names: Left
+/// over Previous and Right over Next, leftmost first on a reader's row.
+///
+/// Mutation that must go red: swap `axis_hints[0]` and `axis_hints[1]` in
+/// the painter, or draw the slot's standard word for either.
+#[test]
+fn the_axis_words_come_from_the_board_over_their_keys() {
+    let drawn = |labels: fn(&Hint, &Hint)| {
+        testing::reset();
+        labels(&Hint::Left, &Hint::Right);
+        let mut drawn: Vec<(i32, String)> = testing::drawn_text()
+            .into_iter()
+            .map(|(x, _, text, _, _)| (x, text))
+            .collect();
+        drawn.sort_by_key(|(x, _)| *x);
+        drawn.into_iter().map(|(_, text)| text).collect::<Vec<_>>()
+    };
+    testing::install();
+    let translated =
+        drawn(|left, right| Translated.draw_button_hints(&Hint::None, &Hint::None, left, right));
+    assert_eq!(translated, ["Esquerda", "Direita"]);
+    let plain = drawn(|left, right| Plain.draw_button_hints(&Hint::None, &Hint::None, left, right));
+    assert_eq!(plain, ["Left", "Right"], "and English by default");
+}
+
 /// Each mode word reaches its own slot, not merely all three somewhere.
 ///
 /// The failure this catches is a resolver that maps every `HintWord` to
@@ -465,7 +519,10 @@ fn each_mode_word_lands_on_the_key_it_names() {
     drawn.sort_by_key(|(x, _)| *x);
 
     assert_eq!(
-        drawn.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>(),
+        drawn
+            .iter()
+            .map(|(_, text)| text.as_str())
+            .collect::<Vec<_>>(),
         vec!["Cancelar", "Pronto"],
         "Cancel sits over Back and Done over Confirm, in that order"
     );
@@ -812,7 +869,7 @@ fn a_painted_knob_reads_back_as_the_value_it_was_painted_for() {
     for value in [0, 1, 25, 50, 73, 99, 100] {
         let knob = knob_for(value);
         let centre = knob.x() + knob.width() / 2;
-        let read_back = xpui::value_at(track, centre, 100);
+        let read_back = xpui::testing::value_at(track, centre, 100);
 
         assert_eq!(
             read_back, value,
@@ -833,16 +890,16 @@ fn both_ends_of_a_slider_are_reachable_by_touch() {
     let right = track.x() + track.width();
 
     assert_eq!(
-        xpui::value_at(track, track.x() - 50, 100),
+        xpui::testing::value_at(track, track.x() - 50, 100),
         0,
         "a touch left of the track reads as the minimum, not a negative"
     );
     assert_eq!(
-        xpui::value_at(track, right + 50, 100),
+        xpui::testing::value_at(track, right + 50, 100),
         100,
         "and one past the right end reads as the maximum"
     );
-    assert!(xpui::value_at(track, left, 100) < 100);
+    assert!(xpui::testing::value_at(track, left, 100) < 100);
 }
 
 // -- what must stay inside the panel ---------------------------------------
@@ -895,8 +952,8 @@ fn a_long_right_label_neither_escapes_its_rect_nor_eats_the_heading() {
 #[test]
 fn a_dialog_never_grows_past_the_panel() {
     let backend = start();
-    let options: Vec<String> = (0..40).map(|i| format!("Option {i}")).collect();
-    let get = |i: usize| options.get(i).map(String::as_str);
+    let options: Vec<String> = (0..40).map(|index| format!("Option {index}")).collect();
+    let get = |index: usize| options.get(index).map(String::as_str);
 
     backend.draw_option_popup("Language", &get, options.len(), 0);
 
@@ -977,6 +1034,11 @@ fn every_metric_returns_its_own_field() {
     assert_eq!(backend.metric(SliderKnobHeight), METRICS.slider_knob_height);
     assert_eq!(backend.metric(SliderSideInset), METRICS.slider_side_inset);
     assert_eq!(backend.metric(SpacingSmall), METRICS.spacing_small);
+    // Not a size: a hairline, 0, unless a backend keeps its own stroke.
+    assert_eq!(backend.metric(Stroke), 0);
+    // Nor these: the ring, 0 and 0, unless a backend keeps its own style.
+    assert_eq!(backend.metric(Selection), 0);
+    assert_eq!(backend.metric(SelectionOffset), 0);
 
     // The one that is not a plain field: a taller font wins over the token,
     // so a swapped face cannot overprint the heading's own rule.
@@ -1007,7 +1069,10 @@ fn list_rows_are_painted_in_order_inside_their_rect() {
         .collect();
 
     assert_eq!(ys.len(), 3);
-    assert!(ys.windows(2).all(|p| p[0] < p[1]), "top to bottom: {ys:?}");
+    assert!(
+        ys.windows(2).all(|pair| pair[0] < pair[1]),
+        "top to bottom: {ys:?}"
+    );
     for y in &ys {
         assert!(
             *y >= bounds.y() && *y < bounds.y() + bounds.height(),
