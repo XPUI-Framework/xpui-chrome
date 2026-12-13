@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "xpui"
-version = "0.1.0"
-source = "git+https://github.com/XPUI-Framework/xpui-framework?branch=main#13aecf4a7447f43a0839fafbe1aa8c9d252c189f"
+version = "0.2.0"
+source = "git+https://github.com/XPUI-Framework/xpui-framework?branch=main#2e3040259a79de94d69fa570cc2729c690feb3d7"
 
 [[package]]
 name = "xpui-chrome"
