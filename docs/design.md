@@ -28,18 +28,27 @@ writes the same impl into the backend's own crate, where it is allowed. Which
 of the trait's methods are also plain functions, for a backend that wants
 only some, is in [plain chrome](reference/plain-chrome.md#what-it-writes).
 
-## Selection is a marker, not an inversion
+## Selection is a highlight, not an inversion
 
 `Surface::draw_text` always paints ink, so filling a row black and drawing the
-label over it erases the label. The selected row gets a bar down its leading
-edge and an outline instead; `Metrics::selection_marker_width` is its width.
+label over it erases the label. The selected row, in a list or a dialog, gets
+CrossPoint's Lyra highlight instead: `Ink::LightGrey`, the backend's light
+grey, filled behind the row in a rectangle rounded to 6 pixels, Lyra's
+`listRowRadius`, with the words black on top and no outline. It matches the
+highlight `xpui` draws behind every other focused control by default. A list
+row follows the app's choice: it reads `SelectionStyle::current()`, so an app
+that keeps the ring gets a ring round the row, inside its edge, drawn after
+the words. The bar
+down the leading edge and the outline it replaced are gone;
+`Metrics::selection_marker_width` still sets the words in by its width, so
+they did not move.
 
 ## One layout function serves the dialog and its hit-testing
 
 `draw_option_popup` paints the rows and `option_popup_row_rect` reports where
-they are; both go through `popup_layout`. Deriving that geometry twice is how
-a dialog ends up painting row 3 where row 2 responds to a touch — a failure
-that looks completely fine until somebody taps it.
+they are; both go through `option_popup_layout`. Deriving that geometry twice
+is how a dialog ends up painting row 3 where row 2 responds to a touch — a
+failure that looks completely fine until somebody taps it.
 `every_dialog_row_is_painted_where_hit_testing_says_it_is` selects each row
 in turn and asserts that the rect `option_popup_row_rect` reports is exactly
 the one the row was outlined in, so a pixel of drift in position or size

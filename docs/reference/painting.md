@@ -241,7 +241,7 @@ assert!(testing::ops_log().is_empty());
 A determinate bar: an outline, filled up to `current`.
 
 ```text
-pub fn draw_progress_bar<C: Surface + ?Sized>(canvas: &C, _metrics: &Metrics, rect: Rect, current: u32, total: u32)
+pub fn draw_progress_bar<C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, rect: Rect, current: u32, total: u32)
 ```
 
 ![Four progress bars: empty, about a third filled, full, and a taller one about a third filled](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_progress_bar.png)
@@ -249,7 +249,7 @@ pub fn draw_progress_bar<C: Surface + ?Sized>(canvas: &C, _metrics: &Metrics, re
 | Parameter | Meaning |
 |---|---|
 | `canvas` | What it paints on: the backend that called it. |
-| `_metrics` | Not read: the bar is as tall as `rect`. `ThemeMetric::ProgressBarHeight` is how `xpui` asks how tall to make it. |
+| `metrics` | Not read: the bar is as tall as `rect`. `ThemeMetric::ProgressBarHeight` is how `xpui` asks how tall to make it. |
 | `rect` | The bar, outline included. |
 | `current` | How far along, clamped to `total`. |
 | `total` | The whole. `0` draws the outline alone. |
@@ -328,6 +328,8 @@ What each hint draws:
 | `Edit` | `labels.mode_hints[0]` |
 | `Done` | `labels.mode_hints[1]` |
 | `Cancel` | `labels.mode_hints[2]` |
+| `Left` | `labels.axis_hints[0]` |
+| `Right` | `labels.axis_hints[1]` |
 | `Text(label)` | `label`, as the screen gave it |
 | `None` | nothing: the slot is blank |
 

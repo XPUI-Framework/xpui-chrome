@@ -12,7 +12,9 @@ stored one look much the same.
 They are not one of the eight components: `xpui` asks for an icon by kind,
 through the host's `Surface`, and `IconRef::kind` is opaque to the framework: the
 host decides what 3 means. `Icon` is this crate's answer. A backend that ships
-real assets maps the same names onto those instead.
+real assets maps the same names onto those instead. An app draws them itself,
+linking only the ones it names, as [views](#icons-as-views) for
+`xpui::Label::with_icon`.
 
 ## Topics
 
@@ -229,3 +231,98 @@ assert_eq!(icon_size(IconRef::new(99)), 0, "not an icon this crate has");
 ```
 
 **See also:** [`draw_icon`](#draw_icon)
+
+## Icons as views
+
+The icons as views, one type each in `xpui_chrome::icon`, for
+`xpui::Label::with_icon`: an app links only the ones it names. Each is the
+[`Icon`](#icon) of the same name in its outline, drawn with the pen of an
+`xpui::Canvas` in a square one line of the interface font tall, rounded down
+to an even edge as [`icon_size`](#icon_size) rounds it, and in the same
+strokes [`draw_icon`](#draw_icon) draws: the two share one drawing per icon.
+The back arrow is not one of them; a pushed screen's bar draws it.
+
+A `Label::new(Icon::Book, …)` asks the host for the icon by kind, and the
+host's `draw_icon` matches on the kind, so one icon links them all: in the
+OPDS browser one such label costs about 1.9 KB more than the same label with
+`icon::Book`.
+
+```rust
+use xpui::{Label, LabelStyle};
+use xpui_chrome::icon;
+
+# xpui::testing::install();
+# let _: Label<()> =
+Label::with_icon("Library", icon::Book);
+# let _: Label<()> =
+Label::with_icon("Settings", icon::Gear).style(LabelStyle::Vertical);
+```
+
+| View | |
+|---|---|
+| `icon::Sun` | Brightness, a frontlight, daytime. |
+| `icon::Moon` | Night, sleep, a dark theme. |
+| `icon::Gear` | Settings. |
+| `icon::ChevronLeft` | Previous, or "this goes back a step" inside a control. |
+| `icon::ChevronRight` | Forward, or next, or "this row opens something". |
+| `icon::ChevronUp` | Up, or previous. |
+| `icon::ChevronDown` | Down, or next, or "this opens below". |
+| `icon::Check` | A confirmation, or a setting that is on. |
+| `icon::Cross` | A dismissal, or a setting that is off. |
+| `icon::Battery` | Charge, its body outlined. |
+| `icon::Wifi` | Wireless, in the usual three arcs. |
+| `icon::Book` | A book, a library, a document. |
+
+## Glyphs for a bar button
+
+The marks a bar button shows, one function each in `xpui_chrome::glyph`,
+drawn with an application's `Pen`: an app links only the ones it names. Each
+is a `fn(&Pen, Rect)` for `xpui::BarButton::new`: handed the pen and the
+square to draw in, it draws black hairlines inside it, the same strokes as
+the icon of the same name, as heavy as the `.stroke` round the bar, else the
+theme's `ThemeMetric::Stroke`.
+
+```rust
+# use xpui::{BarButton, NavigationScreen, Text};
+# #[derive(Clone)]
+# enum Msg { Search, Help }
+# xpui::testing::install();
+# let _: NavigationScreen<Msg> =
+NavigationScreen::new(Text::new("Feed")).toolbar([
+    BarButton::new(xpui_chrome::glyph::search, "Search", Msg::Search),
+    BarButton::help(Msg::Help),
+])
+# ;
+```
+
+### `glyph::search`
+
+A lens up and to the left, its handle running down to the right: search.
+
+```text
+pub fn search(pen: &Pen, bounds: Rect)
+```
+
+### `glyph::add`
+
+A plus: add, or new.
+
+```text
+pub fn add(pen: &Pen, bounds: Rect)
+```
+
+### `glyph::chevron_left`
+
+An arrowhead pointing left: previous.
+
+```text
+pub fn chevron_left(pen: &Pen, bounds: Rect)
+```
+
+### `glyph::chevron_right`
+
+An arrowhead pointing right: next.
+
+```text
+pub fn chevron_right(pen: &Pen, bounds: Rect)
+```

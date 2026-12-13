@@ -38,7 +38,7 @@ The themed list, drawing only the rows that fit entirely inside `rect`.
 pub fn draw_list<'a, C: Surface + ?Sized>(canvas: &C, metrics: &Metrics, rect: Rect, rows: usize, selected: i32, row: &dyn Fn(usize, RowField) -> Option<&'a str>)
 ```
 
-![Three rows, Frontlight reading On, Sleep after reading 5 min and Free heap reading 182 KB, with Sleep after marked by a bar down its leading edge and an outline](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_list.png)
+![Three rows, Frontlight reading On, Sleep after reading 5 min and Free heap reading 182 KB, with Sleep after marked by a light-grey rounded highlight behind it](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_list.png)
 
 | Parameter | Meaning |
 |---|---|
@@ -57,9 +57,13 @@ under it in the small face with the pair centred as a block, and a value
 right-aligned in the interface face. The value is placed first, and the title
 gets the room left beside it; either is cut with an ellipsis when it runs out.
 
-**Selection is a marker, not an inversion.** Text is always ink, so filling the
-row black would erase its label. The selected row gets a bar
-`selection_marker_width` wide down its leading edge and an outline around it.
+**Selection is a highlight, not an inversion.** Text is always ink, so filling
+the row black would erase its label. The selected row is marked in the app's
+selection style, `SelectionStyle::current()`: by default CrossPoint's Lyra
+highlight, `Ink::LightGrey`, the backend's light grey, filled behind it in a
+rectangle rounded to 6 pixels, with its words black on top and no outline. An
+app that keeps the ring gets the ring, drawn after the words and inside the
+row's edge, so a row as wide as the panel keeps all of it.
 
 **A row that would be cut is not drawn.** A partly visible row reads as a
 rendering fault rather than as "there is more below", which is what the scroll
@@ -72,7 +76,7 @@ of `rect`; [`rows_that_fit`](layout.md#rows_that_fit) says how many rows it drew
 
 ```rust
 use xpui::host::RowField;
-use xpui::testing::{self, RectKind};
+use xpui::testing;
 use xpui::Rect;
 use xpui_chrome::{Metrics, draw_list};
 
@@ -95,9 +99,10 @@ let text = testing::drawn_text();
 let words: Vec<&str> = text.iter().map(|(_, _, word, _, _)| word.as_str()).collect();
 assert_eq!(words, ["On", "Frontlight", "5 min", "Sleep after", "182 KB", "Free heap"]);
 
-// The marker and the outline, on the first row only.
-let rects = testing::drawn_rects();
-assert_eq!(rects, [(16, 60, 4, 40, RectKind::Filled), (16, 60, 448, 40, RectKind::Stroked)]);
+// The highlight, on the first row only, and no bar or outline.
+let lines: Vec<String> = testing::ops_log().iter().map(|op| op.to_line()).collect();
+assert!(lines.contains(&String::from("shape       (16,60 448x40) rounded=6 fill light-grey")));
+assert!(testing::drawn_rects().is_empty());
 ```
 
 **Example — a row that does not fit**
@@ -145,7 +150,8 @@ pub fn draw_option_popup<'a, C: Surface + ?Sized>(canvas: &C, metrics: &Metrics,
 | `count` | How many options there are. `0` draws nothing. |
 | `selected` | The option to mark, as a list row is marked. Any number that is not a visible row marks none. |
 
-Where the dialog goes is [`popup_layout`](layout.md#popup_layout)'s answer, and nothing
+Where the dialog goes is one layout's answer, the one
+[`option_popup_row_rect`](layout.md#option_popup_row_rect) reads, and nothing
 else's. It clears its frame to paper first, because a dialog sits over content
 and its own background is the only thing making it legible; then it draws
 `dialog_border` rings, the title, and each option as a one-line list row.
@@ -155,7 +161,7 @@ load. `xpui`'s `Modal` guards this too, but these functions are public.
 
 > [!NOTE]
 > A dialog with more options than the panel is tall stops at the rows that fit,
-> and does not scroll. Options at or past [`PopupLayout::visible`](layout.md#popuplayout)
+> and does not scroll. Options past the last row that fits
 > are neither painted nor given a rect, so a `selected` there marks nothing.
 
 ![A dialog titled Language as tall as the panel, showing the first eighteen of twenty-four languages with Cymraeg marked, and no more](https://raw.githubusercontent.com/XPUI-Framework/xpui-gallery/main/gallery/tests/screenshots/reference/chrome_popup_clamped.png)
@@ -195,7 +201,7 @@ draw_option_popup(&testing::TestHost, &Metrics::DEFAULT, "Typeface", &|_| None, 
 assert!(testing::ops_log().is_empty());
 ```
 
-**See also:** [`option_popup_row_rect`](layout.md#option_popup_row_rect), [`popup_layout`](layout.md#popup_layout), [`draw_list`](#draw_list)
+**See also:** [`option_popup_row_rect`](layout.md#option_popup_row_rect), [`draw_list`](#draw_list)
 
 ## `draw_scroll_indicator`
 

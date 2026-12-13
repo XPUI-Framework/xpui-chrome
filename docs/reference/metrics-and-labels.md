@@ -16,7 +16,7 @@ language, and the key row from the hardware.
 | | |
 |---|---|
 | [`Metrics`](#metrics) | Geometry for the components in this crate. |
-| [`Labels`](#labels) | The words on the hint bar: four standard, three for an open value. |
+| [`Labels`](#labels) | The words on the hint bar: four standard, three for an open value, and two for keys that walk a row. |
 | [`KeyRow`](#re-exports) | `xpui`'s, re-exported: what the keys along a device's bottom edge mean, left to right. |
 | [`RowKey`](#re-exports) | `xpui`'s, re-exported: the job of one key in that row. |
 
@@ -52,7 +52,7 @@ panel's height. The defaults suit a portrait e-ink panel of roughly 480x800 at
 | `Metrics::list_row_height` | Height of a one-line list row. | 40 | 30 | 24 |
 | `Metrics::list_row_height_with_subtitle` | Height of a list row carrying a subtitle. | 56 | 42 | 34 |
 | `Metrics::list_row_gap` | Space left between one row and the next. | 4 | 3 | 2 |
-| `Metrics::selection_marker_width` | Width of the bar marking the selected row. | 4 | 3 | 3 |
+| `Metrics::selection_marker_width` | Room before a row's words, past its side spacing: where a bar once marked the selected row. | 4 | 3 | 3 |
 | `Metrics::sub_header_height` | Height of the band a sub-header needs — the heading's own line, not a list row. | 17 | 14 | 12 |
 | `Metrics::progress_bar_height` | Height of the progress bar. | 6 | 5 | 4 |
 | `Metrics::min_touch_size` | Smallest comfortably tappable dimension. | 44 | 28 | 24 |
@@ -71,8 +71,10 @@ What the numbers have to keep true:
 - **`spacing_small` stays smaller than `vertical_spacing`**, or a heading reads
   as belonging to what sits above it. `SMALL` keeps it so even squeezed to 2
   against 4.
-- **`selection_marker_width` is a bar, not an inversion.** `Surface::draw_text`
-  always paints ink, so ink-on-ink would erase the label.
+- **`selection_marker_width` is room, not a mark.** The selected row is marked
+  in the app's selection style, the light-grey highlight by default, not by
+  inverting it:
+  `Surface::draw_text` always paints ink, so ink-on-ink would erase the label.
 - **`sub_header_height` is a minimum.** `ThemeMetric::SubHeaderHeight` answers
   this or the small face's line height, whichever is larger: fonts are
   swappable, and a 20-pixel face in a 17-pixel band overprints the heading's
@@ -323,13 +325,15 @@ Answers `ThemeMetric`, which is how `xpui` asks for all of this.
 pub fn metric(&self, metric: ThemeMetric) -> i32
 ```
 
-The field of the same name, for every `ThemeMetric` but three:
+The field of the same name, for every `ThemeMetric` but six:
 
 | `ThemeMetric` | Answer |
 |---|---|
 | `ContentTop` | [`content_top`](#metricscontent_top) |
 | `ContentBottom` | [`content_bottom`](#metricscontent_bottom), which asks the host |
 | `SubHeaderHeight` | `sub_header_height`, or the small face's line height when that is larger |
+| `Stroke` | 0, a hairline: a backend that keeps a stroke of its own answers it before asking `Metrics`, and an app sets one with `.stroke` |
+| `Selection`, `SelectionOffset` | 0, the highlight: a backend that keeps a selection style of its own answers both with `SelectionStyle::metric` before asking `Metrics`, an app sets one with `App::selection_style`, and a screen with `.selection_style` at its root |
 
 [`plain_chrome!`](plain-chrome.md#plain_chrome) answers `Chrome::metric` with
 this. `scrollbar_*`, `slider_track_height`, `selection_marker_width` and the
@@ -353,7 +357,7 @@ assert_eq!(tight.metric(ThemeMetric::SubHeaderHeight), 14);
 
 ## `Labels`
 
-The words on the hint bar: four standard, three for an open value.
+The words on the hint bar: four standard, three for an open value, and two for keys that walk a row.
 
 ```text
 pub struct Labels
@@ -372,12 +376,15 @@ application's reader reads. `Labels` is `Copy`, `Eq`, and `Default`, which is
 |---|---|---|
 | `Labels::standard_hints` | The four standard hint words, in meaning order — back, confirm, previous, next — for when a screen passes `Hint::Standard`. | `[&'static str; 4]` |
 | `Labels::mode_hints` | The words a value control's mode needs, which the four above have no room for: opening one, keeping what it reads, and putting it back. | `[&'static str; 3]` |
+| `Labels::axis_hints` | The words over Previous and Next while the focus walks a row, such as a tab bar's cells: left, then right. | `[&'static str; 2]` |
 
 Which of the standard words lands over which key is the device's `KeyRow`, not
 this. The mode words are separate because the four are chosen by *which key* a
 slot sits over, and these by what the framework is doing: no key implies
 "Edit". They answer `Hint::Edit`, `Hint::Done` and `Hint::Cancel`, in that
-order.
+order. The axis words answer `Hint::Left` and `Hint::Right`, which xpui asks
+for over Previous and Next while the focus walks a row, as CrossPoint's tab
+rows read Left and Right; they are the full words on every preset.
 
 **Example — words of the application's own**
 
@@ -388,6 +395,7 @@ use xpui_chrome::{Labels, Metrics, draw_button_hints};
 const PORTUGUESE: Labels = Labels {
     standard_hints: ["Voltar", "OK", "Acima", "Abaixo"],
     mode_hints: ["Ajustar", "Pronto", "Cancelar"],
+    axis_hints: ["Esquerda", "Direita"],
 };
 
 # xpui::testing::install();
@@ -401,11 +409,11 @@ assert_eq!(words, ["Cancelar", "Pronto", "Acima", "Abaixo"]);
 
 ### English
 
-| Constant | `standard_hints` | `mode_hints` |
-|---|---|---|
-| `ENGLISH` | Back, Select, Up, Down | Edit, Done, Cancel |
-| `ENGLISH_NARROW` | Back, OK, Up, Down | Edit, Done, Cancel |
-| `ENGLISH_SHORT` | Back, OK, Up, Dn | Edit, Done, Undo |
+| Constant | `standard_hints` | `mode_hints` | `axis_hints` |
+|---|---|---|---|
+| `ENGLISH` | Back, Select, Up, Down | Edit, Done, Cancel | Left, Right |
+| `ENGLISH_NARROW` | Back, OK, Up, Down | Edit, Done, Cancel | Left, Right |
+| `ENGLISH_SHORT` | Back, OK, Up, Dn | Edit, Done, Undo | Left, Right |
 
 #### `Labels::ENGLISH`
 
