@@ -66,6 +66,8 @@
 #![cfg_attr(target_os = "none", no_std)]
 #![deny(missing_docs)]
 
+pub mod glyph;
+pub mod icon;
 mod icons;
 mod labels;
 mod metrics;
@@ -76,9 +78,9 @@ pub use icons::{Icon, draw_icon, icon_size};
 pub use labels::Labels;
 pub use metrics::Metrics;
 pub use paint::{
-    PopupLayout, draw_button_hints, draw_header, draw_list, draw_option_popup, draw_progress_bar,
-    draw_scroll_indicator, draw_slider, draw_sub_header, option_popup_row_rect, popup_layout,
-    row_height, rows_that_fit,
+    draw_button_hints, draw_header, draw_list, draw_option_popup, draw_progress_bar,
+    draw_scroll_indicator, draw_slider, draw_sub_header, option_popup_row_rect, row_height,
+    rows_that_fit,
 };
 /// Re-exported so a backend needs one import for the four things
 /// [`plain_chrome!`] asks it for, though this one is `xpui`'s: a key row is a

@@ -14,7 +14,7 @@ use crate::metrics::Metrics;
 /// row 2 responds to a touch, and nothing about that failure looks wrong until
 /// somebody taps it.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct PopupLayout {
+pub(crate) struct OptionPopupLayout {
     /// The dialog's outer rectangle, border included.
     pub frame: Rect,
     /// The first option's row; the rest follow at `stride`.
@@ -32,7 +32,11 @@ pub struct PopupLayout {
 }
 
 /// Where a dialog titled `title` with `count` options lands on the panel.
-pub fn popup_layout(metrics: &Metrics, title: &str, count: usize) -> PopupLayout {
+pub(crate) fn option_popup_layout(
+    metrics: &Metrics,
+    title: &str,
+    count: usize,
+) -> OptionPopupLayout {
     let screen = Renderer::screen_size();
     let title_font = Font::ui().bold();
     let border = metrics.dialog_border;
@@ -63,7 +67,7 @@ pub fn popup_layout(metrics: &Metrics, title: &str, count: usize) -> PopupLayout
     );
 
     let inner = border + padding;
-    PopupLayout {
+    OptionPopupLayout {
         frame,
         first_row: Rect::new(
             frame.x() + inner,
@@ -90,7 +94,7 @@ pub fn draw_option_popup<'a, C: Surface + ?Sized>(
         // failed to load. `Modal` guards this, but these are public.
         return;
     }
-    let layout = popup_layout(metrics, title, count);
+    let layout = option_popup_layout(metrics, title, count);
 
     // Cleared first: a dialog sits over content, and its own background is the
     // only thing making it legible.
@@ -155,7 +159,7 @@ pub fn option_popup_row_rect<'a>(
     if index >= count {
         return None;
     }
-    let layout = popup_layout(metrics, title, count);
+    let layout = option_popup_layout(metrics, title, count);
     if index >= layout.visible {
         // Off the bottom of a clamped dialog: not painted, so not touchable.
         return None;
@@ -167,3 +171,6 @@ pub fn option_popup_row_rect<'a>(
         layout.first_row.height(),
     ))
 }
+
+#[cfg(test)]
+mod tests;

@@ -17,24 +17,25 @@ pub(crate) fn scale(length: i32, part: i32, whole: i32) -> i32 {
     mul_div(length as u32, part.clamp(0, whole) as u32, whole as u32) as i32
 }
 
-/// `a * b / d`, rounded down, for `d > 0` and a quotient that fits in 32 bits.
-pub(crate) fn mul_div(a: u32, b: u32, d: u32) -> u32 {
-    let product = u64::from(a) * u64::from(b);
+/// `value * multiplier / divisor`, rounded down, for `divisor > 0` and a
+/// quotient that fits in 32 bits.
+pub(crate) fn mul_div(value: u32, multiplier: u32, divisor: u32) -> u32 {
+    let product = u64::from(value) * u64::from(multiplier);
     let (mut high, low) = ((product >> 32) as u32, product as u32);
     if high == 0 {
-        return low / d;
+        return low / divisor;
     }
-    debug_assert!(high < d, "the quotient must fit in 32 bits");
+    debug_assert!(high < divisor, "the quotient must fit in 32 bits");
     // Restoring division, one quotient bit per step: shift the next dividend
-    // bit into the remainder, subtract `d` whenever it fits. `carry` is the
-    // remainder's 33rd bit, which `d` always fits under.
+    // bit into the remainder, subtract `divisor` whenever it fits. `carry` is the
+    // remainder's 33rd bit, which `divisor` always fits under.
     let mut quotient = 0u32;
     for bit in (0..32).rev() {
         let carry = high >> 31;
         high = (high << 1) | ((low >> bit) & 1);
         quotient <<= 1;
-        if carry != 0 || high >= d {
-            high = high.wrapping_sub(d);
+        if carry != 0 || high >= divisor {
+            high = high.wrapping_sub(divisor);
             quotient |= 1;
         }
     }
@@ -56,9 +57,13 @@ mod tests {
             (65_535, 65_537, 65_536),
             (123_456, 987_654, 1_000_003),
         ];
-        for (a, b, d) in cases {
-            let expected = (u64::from(a) * u64::from(b) / u64::from(d)) as u32;
-            assert_eq!(mul_div(a, b, d), expected, "{a} * {b} / {d}");
+        for (value, multiplier, divisor) in cases {
+            let expected = (u64::from(value) * u64::from(multiplier) / u64::from(divisor)) as u32;
+            assert_eq!(
+                mul_div(value, multiplier, divisor),
+                expected,
+                "{value} * {multiplier} / {divisor}"
+            );
         }
     }
 

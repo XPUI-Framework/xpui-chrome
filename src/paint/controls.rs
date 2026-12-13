@@ -69,14 +69,18 @@ pub fn draw_button_hints<C: Surface + ?Sized>(
         };
 
         // `None` from `label()` means "a word of your own", and `word()` says
-        // which: the slot's own by default, or one of the three a value
-        // control's mode needs. `Some("")` means the screen asked for blank.
+        // which: the slot's own by default, one of the three a value
+        // control's mode needs, or one of the two for walking a row; a word
+        // newer than this crate falls back to the slot's own. `Some("")`
+        // means the screen asked for blank.
         let label = match hint.label() {
             None => match hint.word() {
-                HintWord::Standard => standard,
                 HintWord::Edit => labels.mode_hints[0],
                 HintWord::Done => labels.mode_hints[1],
                 HintWord::Cancel => labels.mode_hints[2],
+                HintWord::Left => labels.axis_hints[0],
+                HintWord::Right => labels.axis_hints[1],
+                _ => standard,
             },
             Some("") => continue,
             Some(text) => text,
@@ -102,11 +106,14 @@ pub fn draw_button_hints<C: Surface + ?Sized>(
 /// A determinate bar: an outline, filled up to `current`.
 pub fn draw_progress_bar<C: Surface + ?Sized>(
     canvas: &C,
-    _metrics: &Metrics,
+    metrics: &Metrics,
     rect: Rect,
     current: u32,
     total: u32,
 ) {
+    // The bar is drawn to `rect` alone; `metrics` keeps the shape every
+    // `draw_*` takes, for a backend that forwards to them all alike.
+    let _ = metrics;
     canvas.stroke_rect(rect);
     if total == 0 || rect.width() <= 2 {
         return;
@@ -130,7 +137,7 @@ pub fn draw_progress_bar<C: Surface + ?Sized>(
 /// `ThemeMetric`. The two agree because they use the same two numbers.
 fn slider_knob(metrics: &Metrics, rect: Rect, value: i32, max: i32) -> Rect {
     let inset = metrics.slider_side_inset;
-    // `.max(1)`, matching `xpui::value_at`, not `.max(0)`. The two divide by
+    // `.max(1)`, matching xpui's `value_at`, not `.max(0)`. The two divide by
     // the same number to convert between a position and a value; if one
     // saturates at 0 and the other at 1 they disagree on a track too narrow
     // for its own knob, and the knob sits outside the widget while the value
@@ -284,7 +291,7 @@ mod tests {
 
     /// A widget smaller than its own knob, in **both** directions.
     ///
-    /// `travel` saturates at 1 rather than 0, matching `xpui::value_at`, and
+    /// `travel` saturates at 1 rather than 0, matching xpui's `value_at`, and
     /// the knob is clamped to the rect on each axis independently: a rect 40
     /// tall against a 22-tall knob never binds the height clamp, so the short
     /// case has to be its own.

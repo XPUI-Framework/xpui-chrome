@@ -38,11 +38,13 @@ pub struct Metrics {
     pub list_row_height_with_subtitle: i32,
     /// Space left between one row and the next.
     pub list_row_gap: i32,
-    /// Width of the bar marking the selected row.
+    /// Room before a row's words, past its side spacing: where a bar once
+    /// marked the selected row.
     ///
-    /// Selection cannot be drawn by inverting the row:
-    /// [`Surface::draw_text`](xpui::host::Surface::draw_text) always paints ink,
-    /// so ink-on-ink would erase the label.
+    /// The selected row is marked in the app's selection style instead, the
+    /// light-grey highlight unless the app keeps another, not by inverting it:
+    /// [`Surface::draw_text`](xpui::host::Surface::draw_text) always paints
+    /// ink, so ink-on-ink would erase the label.
     pub selection_marker_width: i32,
 
     /// Height of the band a sub-header needs — the heading's own line, not a
@@ -236,6 +238,9 @@ impl Metrics {
                 self.sub_header_height.max(Font::ui_small().line_height())
             }
             ThemeMetric::SpacingSmall => self.spacing_small,
+            // No stroke or selection style of its own: a backend that keeps
+            // one answers it first, and 0 draws hairlines and the highlight.
+            ThemeMetric::Stroke | ThemeMetric::Selection | ThemeMetric::SelectionOffset => 0,
         }
     }
 }

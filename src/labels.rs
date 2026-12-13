@@ -6,7 +6,8 @@
 //! because something has to be shipped, and every one of these is meant to be
 //! replaced.
 
-/// The words on the hint bar: four standard, three for an open value.
+/// The words on the hint bar: four standard, three for an open value, and two
+/// for keys that walk a row.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Labels {
     /// The four standard hint words, in meaning order — back, confirm,
@@ -23,6 +24,12 @@ pub struct Labels {
     /// and these are chosen by what the framework is doing — no key implies
     /// "Edit".
     pub mode_hints: [&'static str; 3],
+    /// The words over Previous and Next while the focus walks a row, such as
+    /// a tab bar's cells: left, then right.
+    ///
+    /// Separate from the four for the same reason as the three above: the
+    /// keys are the same, and what the framework is doing chose the word.
+    pub axis_hints: [&'static str; 2],
 }
 
 impl Labels {
@@ -30,6 +37,7 @@ impl Labels {
     pub const ENGLISH: Labels = Labels {
         standard_hints: ["Back", "Select", "Up", "Down"],
         mode_hints: ["Edit", "Done", "Cancel"],
+        axis_hints: ["Left", "Right"],
     };
 
     /// The same, shorter, for a band that has to hold them in less room.
@@ -39,6 +47,7 @@ impl Labels {
     pub const ENGLISH_NARROW: Labels = Labels {
         standard_hints: ["Back", "OK", "Up", "Down"],
         mode_hints: ["Edit", "Done", "Cancel"],
+        axis_hints: ["Left", "Right"],
     };
 
     /// Shorter still, for the narrowest band here: a 296-pixel strip divided
@@ -51,6 +60,7 @@ impl Labels {
     pub const ENGLISH_SHORT: Labels = Labels {
         standard_hints: ["Back", "OK", "Up", "Dn"],
         mode_hints: ["Edit", "Done", "Undo"],
+        axis_hints: ["Left", "Right"],
     };
 }
 

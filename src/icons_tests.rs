@@ -1,6 +1,6 @@
 //! What `icons.rs`'s private geometry has to be true of.
 
-use super::half_width;
+use super::marks::half_width;
 
 /// The integer answer is the real one: the largest `h` with
 /// `h² + row² <= r²`. Checked against that definition rather than against
@@ -106,4 +106,154 @@ fn the_back_icon_is_the_wide_arrow() {
         })
         .collect();
     assert_eq!(widths, [3, 3, 3]);
+}
+
+/// A 1-bit grid to draw an icon into and read back as text: `#` for ink.
+struct Grid(core::cell::RefCell<[[bool; GRID]; GRID]>);
+
+const GRID: usize = 32;
+
+impl Grid {
+    fn new() -> Self {
+        Grid(core::cell::RefCell::new([[false; GRID]; GRID]))
+    }
+
+    fn set(&self, x: i32, y: i32, ink: bool) {
+        let inside = (0..GRID as i32).contains(&x) && (0..GRID as i32).contains(&y);
+        if inside {
+            self.0.borrow_mut()[y as usize][x as usize] = ink;
+        }
+    }
+
+    /// The first `edge` rows and columns, a line of `#` and `.` per row.
+    fn rows(&self, edge: usize) -> Vec<String> {
+        self.0.borrow()[..edge]
+            .iter()
+            .map(|row| {
+                row[..edge]
+                    .iter()
+                    .map(|&ink| if ink { '#' } else { '.' })
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+impl xpui::host::Surface for Grid {
+    fn screen_size(&self) -> xpui::Size {
+        xpui::Size::new(GRID as i32, GRID as i32)
+    }
+    fn clear(&self) {}
+    fn draw_text(&self, _: xpui::Point, _: &str, _: xpui::host::FontId, _: xpui::host::FontStyle) {}
+    fn fill_rect(&self, rect: xpui::Rect, black: bool) {
+        for y in rect.y()..rect.bottom() {
+            for x in rect.x()..rect.right() {
+                self.set(x, y, black);
+            }
+        }
+    }
+    fn stroke_rect(&self, _: xpui::Rect) {}
+    /// Bresenham's line, both ends drawn, as the dessen backend draws one.
+    fn draw_line(&self, from: xpui::Point, to: xpui::Point) {
+        let (across, down) = ((to.x - from.x).abs(), -(to.y - from.y).abs());
+        let (step_x, step_y) = ((to.x - from.x).signum(), (to.y - from.y).signum());
+        let (mut x, mut y, mut error) = (from.x, from.y, across + down);
+        loop {
+            self.set(x, y, true);
+            if x == to.x && y == to.y {
+                break;
+            }
+            let doubled = 2 * error;
+            if doubled >= down {
+                error += down;
+                x += step_x;
+            }
+            if doubled <= across {
+                error += across;
+                y += step_y;
+            }
+        }
+    }
+    fn fill_rect_dither(&self, _: xpui::Rect, _: bool) {}
+    fn scrim(&self, _: xpui::Rect) {}
+    fn set_clip(&self, _: Option<xpui::Rect>) {}
+    fn draw_image(&self, _: xpui::Point, _: &[u8], _: xpui::Size) {}
+    fn draw_icon(&self, _: xpui::Point, _: xpui::host::IconRef) {}
+    fn icon_size(&self, _: xpui::host::IconRef) -> i32 {
+        0
+    }
+}
+
+/// `mark` drawn in a square `edge` on a side, as text.
+fn drawn(mark: fn(&super::On<'_, Grid>, xpui::Rect), edge: i32) -> Vec<String> {
+    let grid = Grid::new();
+    mark(&super::On(&grid), xpui::Rect::new(0, 0, edge, edge));
+    grid.rows(edge as usize)
+}
+
+/// The marks a toolbar shows that nothing else did, at a bar's 24 pixels,
+/// as the dessen backend draws their lines: a lens and its handle, and a
+/// plus. Open this before changing a stroke.
+#[test]
+fn the_toolbar_marks_at_24_pixels() {
+    assert_eq!(
+        drawn(|marker, bounds| super::marks::search(marker, bounds), 24),
+        [
+            "........................",
+            "........................",
+            "........................",
+            ".......#####............",
+            ".....##.....##..........",
+            "....#.........#.........",
+            "....#.........#.........",
+            "...#...........#........",
+            "...#...........#........",
+            "...#...........#........",
+            "...#...........#........",
+            "...#...........#........",
+            "....#.........#.........",
+            "....#........##.........",
+            ".....##.....###.........",
+            ".......#####...#........",
+            "................#.......",
+            ".................#......",
+            "..................#.....",
+            "...................#....",
+            "....................#...",
+            "........................",
+            "........................",
+            "........................",
+        ],
+        "search"
+    );
+    assert_eq!(
+        drawn(|marker, bounds| super::marks::add(marker, bounds), 24),
+        [
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "....#################...",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "............#...........",
+            "........................",
+            "........................",
+            "........................",
+        ],
+        "add"
+    );
 }
